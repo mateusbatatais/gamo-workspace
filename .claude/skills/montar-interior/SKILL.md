@@ -56,6 +56,12 @@ Antes de montar, liste por cômodo o que a referência tem e procure cada item. 
 - Gerador novo: use `scripts/maps/interior_kit.py` (classe `Interior`) com a planta em
   `art-src/<mapa>-layout.json` e `interiorFromLayout` no `houseDesign.ts` — exemplo:
   `build_vilar_workshop.py`. Não copie o gerador da casa de Julia.
+- **Neve e Natal:** o LimeZu não tem. Use o **Asset Pack 6** (PhantomCooper, comprado em 2026-11-16,
+  `gamo-city/assets-src/phantomcooper-aesthetic-6/`): tiles de **24 px** em 1:1 (nunca redimensionar;
+  ficam 1,5× maiores). Exemplo: topo nevado em `build_mountains.py` (função `p6`, platô de neve
+  composto no fundo em px, colisão em tiles de 16 com `block()`).
+- Exteriores: tema **Camping** do Modern Exteriors (pinheiros, árvores secas, barracas, trailer,
+  fogueira) e o platô/paredão do `1_Terrains_and_Fences` (linhas 42–46, colunas 8–10).
 - Sempre montar **prancha de conferência** (fundo roxo `(150,120,170)`, zoom 4–8×, nome embaixo) e
   recortar pelo **px exato** da peça: recorte com sobra pega a vizinha (a coifa veio com um cooktop).
 
