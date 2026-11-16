@@ -89,6 +89,14 @@ Antes de montar, liste por cômodo o que a referência tem e procure cada item. 
 - Nada na frente de passagem ou porta; quadro não pendurado em cima de vão.
 - Peça que ficou sem uso sai do `library-props` (ids só crescem; exceção documentada no AGENTS).
 
+### 5b. Chão editável no Tiled
+
+Nunca entregue o chão como uma imagem inteira: o Mateus precisa editar o chão no Tiled. O gerador
+monta o fundo em imagem (é o jeito prático de compor piso + paredes) e grava como **camada de tiles**
+"ground" (`Interior.write(..., ground=<imagem>)`, `scripts/maps/ground_tiles.py`: corta em 16 px e
+junta os repetidos num tileset do mapa). Faixas de parede com `sortY` continuam imagem. Mapa antigo:
+`py -3.12 scripts/maps/ground_tiles.py <mapa>`.
+
 ### 6. Conferir antes de mostrar
 
 1. `python scripts/maps/<gerador>.py` e `node scripts/import-assets.ts --background=<mapa>`.

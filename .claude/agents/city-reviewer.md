@@ -64,7 +64,8 @@ problema real (revisão de 2026-10-14). Seu relatório é organizado por essas r
     inteiro repetido; sem camada de chão por cima do cenário; passagens desenhadas depois das
     paredes; peça composta só colando originais — `putpixel`/`ImageDraw`/`.resize(` no gerador é
     achado alto; escada lateral = peça pronta e bloqueada; bases alinhadas, enfeite de parede abaixo
-    do `sortY`, mesa centralizada e itens sem passar da borda); planta
+    do `sortY`, mesa centralizada e itens sem passar da borda; **chão em camada de tiles** "ground",
+    nunca imagem inteira de fundo — regra 13b); planta
     mudou → `HOUSE_LAYOUT_VERSION` subiu.
 
 12. **Commits de outra ferramenta / mapa editado** (regras 11–14 do AGENTS.md; revisão de 2026-10-17).
