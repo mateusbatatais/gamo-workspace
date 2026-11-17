@@ -20,7 +20,8 @@
 # Configuração local de ferramentas
 .claude/settings.local.json
 .claude/scheduled_tasks.lock
-.kiro/
+.kiro/*
+!.kiro/steering/
 .qodo/
 .vscode/
 

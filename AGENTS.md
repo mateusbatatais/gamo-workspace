@@ -2,6 +2,9 @@
 
 > Este arquivo é o ponto de entrada para qualquer agente de IA trabalhando no monorepo Gamo.
 > Leia **este arquivo primeiro**, depois acesse o AGENTS.md do sub-projeto relevante.
+> **Trocando de ferramenta (Claude Code, Copilot, Kiro, Antigravity)?** Comece por
+> [COMECE-AQUI.md](./COMECE-AQUI.md): ordem de leitura, regra de documentar a cada mudança, padrões
+> de HUD/diálogo/personagem/mapa e onde está o andamento da campanha.
 
 ---
 
