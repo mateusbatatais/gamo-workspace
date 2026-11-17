@@ -47,8 +47,7 @@ Encerrou a sessão (ou vai trocar de ferramenta)? Escreva a entrada do diário e
 ## 3. Regras de trabalho (resumo; o detalhe está nos AGENTS)
 
 - Sempre em **português** com o Mateus. Código e nomes em inglês; comentários e docs em português.
-- **Só commit.** Push e produção (`pnpm deploy:vps`, push em `master`/`main`) são do Mateus, salvo
-  pedido explícito. Staging pode: `./staging.sh city` / `./staging.sh api <branch>` (na raiz).
+- **Ao finalizar qualquer tarefa:** faça commit seletivo e **envie para o ambiente de staging** para o Mateus testar (`./staging.sh city` / `./staging.sh api <branch>`, API sempre antes do City se ambas mudaram). Push para o remoto da branch de trabalho quando aplicável; **produção** (`pnpm deploy:vps`, push em `master`/`main`) continua exclusiva do Mateus, salvo pedido explícito.
 - Nunca `--no-verify`, nunca `HUSKY=0`. `git add` só dos arquivos da tarefa (nunca `-A`): outras
   ferramentas e o próprio Mateus trabalham na mesma pasta.
 - Campanha: branch `feat/campanha-c00` no gamo-city e no worktree da API `C:\tmp\gamo-api-hd`
@@ -91,4 +90,5 @@ Encerrou a sessão (ou vai trocar de ferramenta)? Escreva a entrada do diário e
 2. Docs da §2 atualizados.
 3. Commit seletivo com mensagem clara (o hook roda os testes).
 4. Entrada no diário de `campanha-em-andamento.md`.
-5. Diga ao Mateus o que fez, o que testou e o que ficou pendente — com honestidade.
+5. **Enviar para o ambiente de staging** para o Mateus testar (`./staging.sh city feat/campanha-c00` / `api` se mexeu nela, API sempre antes).
+6. Diga ao Mateus o que fez, o que testou e o que ficou pendente — com honestidade.
