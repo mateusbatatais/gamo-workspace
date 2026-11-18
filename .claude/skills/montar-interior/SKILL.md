@@ -58,8 +58,18 @@ Antes de montar, liste por cômodo o que a referência tem e procure cada item. 
   `build_vilar_workshop.py`. Não copie o gerador da casa de Julia.
 - **Neve e Natal:** o LimeZu não tem. Use o **Asset Pack 6** (PhantomCooper, comprado em 2026-11-16,
   `gamo-city/assets-src/phantomcooper-aesthetic-6/`): tiles de **24 px** em 1:1 (nunca redimensionar;
-  ficam 1,5× maiores). Exemplo: topo nevado em `build_mountains.py` (função `p6`, platô de neve
-  composto no fundo em px, colisão em tiles de 16 com `block()`).
+  ficam 1,5× maiores). **Chão de neve = carimbos 3×3** (`scripts/maps/snow_stamps.py` → tileset
+  `snow-stamps`): duas peças de 24 px = 48 px = 3 tiles nossos, então cada carimbo é um bloco 2×2 do
+  pacote, montado em 1:1 e cortado em 3×3 tiles. No Tiled: ligar a "grade maior" a cada 3×3 tiles
+  (Preferências → Interface), selecionar o bloco 3×3 inteiro no tileset e pintar encaixando nas
+  linhas fortes (x e y múltiplos de 3); fora delas a emenda aparece. Famílias: platô com paredão
+  vermelho (NW/N/NE/W/C/E, borda de pingentes, pé do paredão com a metade de baixo vazia), miolo com
+  variação, escada e caverna (esquerda/centro/direita), mancha de neve sobre a grama, laguinho
+  congelado com buraco de água. Platô mais alto (crista) vai numa camada acima (`snow-upper`).
+  Faltou peça: acrescente o carimbo em `snow_stamps.py` (LAYOUT) e rode de novo.
+  **Erro já cometido (2026-11-17, outra IA):** recortar o pacote em células de 24 e reduzir cada uma
+  para 16 px (`resize`) para "caber na grade". Pixel deformado, neve fora de escala com os iglus e
+  árvores (que estavam em 1:1). Nunca reduzir: use os carimbos.
 - Exteriores: tema **Camping** do Modern Exteriors (pinheiros, árvores secas, barracas, trailer,
   fogueira) e o platô/paredão do `1_Terrains_and_Fences` (linhas 42–46, colunas 8–10).
 - Sempre montar **prancha de conferência** (fundo roxo `(150,120,170)`, zoom 4–8×, nome embaixo) e
