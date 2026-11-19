@@ -70,6 +70,20 @@ Antes de montar, liste por cômodo o que a referência tem e procure cada item. 
   **Erro já cometido (2026-11-17, outra IA):** recortar o pacote em células de 24 e reduzir cada uma
   para 16 px (`resize`) para "caber na grade". Pixel deformado, neve fora de escala com os iglus e
   árvores (que estavam em 1:1). Nunca reduzir: use os carimbos.
+- **Bunker / estação de rádio / sala técnica** (Central dos Primeiros Sinais, 2026-11-18,
+  `build_q04_corridor.py`): base militar do Modern Exteriors (`ext-23-military-base`: estantes com
+  equipamentos `Military_Tent_Shelf_1..3`, armários `Military_Tent_Locker_1/2`, quadros com mapa
+  `Military_Tent_Whiteboard_1/2`, papéis, caixas, porta dupla `Dormitory_Double_Entrance_*`, placa
+  `Warning_Sign`), escritório (`office` 176 rack, 174 painel, 171/172 quadros com gráfico), hospital
+  (`int-19-hospital` 110 armários verdes, 230 monitor de sinal, 280/281 mesa com terminal, 288
+  relógio), tapete cinza `int-1-generic` 037. As singles do `office` têm margem transparente grande:
+  recorte pelo conteúdo (`trimmed()` no gerador). **Não servem:** `14_Basement` (é sala de jogos),
+  balcões brancos do estúdio de TV, caixas de som de banda, grade de prisão — erro de outra IA.
+- **Contorno de cômodo visto de cima** (`Room_Builder_borders`, retângulo branco (6..8, 6..8) ou bege
+  (6..8, 1..3)): a peça é meio transparente; por baixo dela ponha o que está fora do cômodo (rocha,
+  gelo, chão), senão aparece uma faixa preta.
+- **Pack 6, recortes que pegam a vizinha:** `Ice caves` coluna 3, linhas 9–11 (espeto) traz um
+  pedaço da estátua; (13, 12) parece uma máquina quebrada. Conferir na prancha antes de usar.
 - Exteriores: tema **Camping** do Modern Exteriors (pinheiros, árvores secas, barracas, trailer,
   fogueira) e o platô/paredão do `1_Terrains_and_Fences` (linhas 42–46, colunas 8–10).
 - Sempre montar **prancha de conferência** (fundo roxo `(150,120,170)`, zoom 4–8×, nome embaixo) e
