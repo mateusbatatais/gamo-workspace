@@ -145,7 +145,7 @@ Chapéus × cabelos × bichos (2026-11-20):
   com cabelo longo de costas (aparece como risco vermelho no cabelo).
 - Peça nova de cima da cabeça: conferir com cabeça de animal (`fitTopPiece` sobe até uma altura de
   olho acima dos olhos) e com os cabelos longos (corte da aba: chapéu pequeno no alto vai em
-  `HAIR_NOT_CUT`; aba que não é a parte larga, em `BRIM_SHARE_BY_HAT`).
+  `HAIR_NOT_CUT`; vista que não bate com o jeito de usar — ex.: boné para trás de costas tem que mostrar a ABA).
 - Orelha que desce pelo rosto (caídas) passa por baixo da barba (`cutOut` na montagem).
 
 Pescoço (2026-11-20):
