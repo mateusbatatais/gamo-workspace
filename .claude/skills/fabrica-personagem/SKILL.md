@@ -139,6 +139,15 @@ Palhaço e capacete robô (2026-11-09):
   colado neles. Traço de 1–3 px de lado some junto (a boca triste de lado sumiu).
 - Pedir o capacete pelo FORMATO, sem nome de personagem (risco de marca e o ChatGPT recusa).
 
+Chapéus × cabelos × bichos (2026-11-20):
+- Chapéu da IA pode vir com o CONTORNO DA CABEÇA embaixo (arco avermelhado escuro na nuca/orelha,
+  ex.: boné e boné para trás). O chapéu é cinza: pixel avermelhado ali é sobra; apagar e conferir
+  com cabelo longo de costas (aparece como risco vermelho no cabelo).
+- Peça nova de cima da cabeça: conferir com cabeça de animal (`fitTopPiece` sobe até uma altura de
+  olho acima dos olhos) e com os cabelos longos (corte da aba: chapéu pequeno no alto vai em
+  `HAIR_NOT_CUT`; aba que não é a parte larga, em `BRIM_SHARE_BY_HAT`).
+- Orelha que desce pelo rosto (caídas) passa por baixo da barba (`cutOut` na montagem).
+
 Pescoço (2026-11-20):
 - A IA desenha o item com detalhe mais fino que o bloco de 5 px: ler pelo centro do bloco virou
   borrão (binóculo, estetoscópio). `import_neck.py` lê pela cor que mais aparece no bloco; o que
