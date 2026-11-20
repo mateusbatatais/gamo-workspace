@@ -143,8 +143,9 @@ Chapéus × cabelos × bichos (2026-11-20):
 - Chapéu da IA pode vir com o CONTORNO DA CABEÇA embaixo (arco avermelhado escuro na nuca/orelha,
   ex.: boné e boné para trás). O chapéu é cinza: pixel avermelhado ali é sobra; apagar e conferir
   com cabelo longo de costas (aparece como risco vermelho no cabelo).
-- Peça nova de cima da cabeça: conferir com cabeça de animal (`fitTopPiece` sobe até uma altura de
-  olho acima dos olhos) e com os cabelos longos (corte da aba: chapéu pequeno no alto vai em
+- Peça nova de cima da cabeça: conferir com cabeça de animal (chapéu: `fitTopPiece` sobe até uma
+  altura de olho acima dos olhos; cabelo: `followEyes` anda com os olhos — pela borda de baixo o
+  cabelo longo flutuava) e com os cabelos longos (corte da aba: chapéu pequeno no alto vai em
   `HAIR_NOT_CUT`; vista que não bate com o jeito de usar — ex.: boné para trás de costas tem que mostrar a ABA).
 - Orelha que desce pelo rosto (caídas) passa por baixo da barba (`cutOut` na montagem).
 
