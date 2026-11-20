@@ -110,6 +110,7 @@ O lado esquerdo **nunca** tem molde: é o direito espelhado.
 | Marcas no rosto (16 pares frente+lado) | `eyes_template.py marcas` | `import_eyes.py --saida marcas <img> <célula:nome>...` → `marcas/` |
 | Barbas (16 pares frente+lado) | `eyes_template.py barbas` | `import_eyes.py --saida barbas <img> <célula:nome>...` → `barbas/` |
 | Costas (9 por folha, corpo inteiro frente/costas/lado) | `back_template.py` | `import_back.py <img> <célula:nome>...` → `costas/` (nome `asas-*`/`capa-*`/`jetpack*` = animado; `mochila*` aparece de frente) |
+| Pescoço (9 por folha: câmera, fone, apito, crachá...; corpo inteiro 3 vistas) | `back_template.py pescoco` (prompt: objeto pendurado no peito de frente, SÓ a alça de costas, pendurado à frente do peito de lado, ~8x7 blocos, acima da cueca; anexar a arte de referência se houver) | `import_neck.py <img> <célula:nome>...` → `neck_fixes.py` (sempre depois; sobra/ERASE e redesenho à mão do que ficou borrado) → `pescoco/` → `pnpm art:hd` |
 | Cabeças de animal (12 por folha, frente/costas/lado) | `hair_template.py cabecas` | `import_heads.py <img> <nomes>` → `cabecas/` (prompt: pelo no MESMO pêssego, detalhes em cinza, sem olhos; avulsa: `--celula`; olhos: `head_eyes.py`) |
 | Rosto (16 pares frente+lado: óculos, viseiras, máscaras de olho) | `eyes_template.py rosto` | `import_eyes.py --saida rosto <img> <célula:nome>...` → `rosto/` (conferir se a IA não desceu a peça para a boca) |
 | Máscaras/capacetes (12 por folha, 3 vistas) | `hair_template.py mascaras` | `import_heads.py --saida mascaras <img> <nomes>` → `mascaras/` (máscara em cinza = pintável; nada de capacete igual ao de filme) |
@@ -137,6 +138,15 @@ Palhaço e capacete robô (2026-11-09):
   `clean_face_paint.py marcas/<nome> rosto/<nome>` guarda só vermelho, azul, branco e o contorno
   colado neles. Traço de 1–3 px de lado some junto (a boca triste de lado sumiu).
 - Pedir o capacete pelo FORMATO, sem nome de personagem (risco de marca e o ChatGPT recusa).
+
+Pescoço (2026-11-20):
+- A IA desenha o item com detalhe mais fino que o bloco de 5 px: ler pelo centro do bloco virou
+  borrão (binóculo, estetoscópio). `import_neck.py` lê pela cor que mais aparece no bloco; o que
+  ainda ficar ruim, redesenhar em texto no `neck_fixes.py` (item é pequeno: ~10x7 px).
+- De frente a IA redesenha o elástico da cueca (linhas 49–50) e ele entra como item; de lado, o
+  contorno entre braço e tronco vira um risco de 4 px. `neck_fixes.py` limpa (caixas `ERASE`,
+  pedaço solto ≤ 5 px). Conferir de frente com camisa AZUL (sobra branca aparece na hora).
+- O item sumir atrás do braço em 2 dos 6 quadros andando de lado é o certo (braço do lado de quem olha).
 
 Recorte / importação:
 - **Atividades** (2026-11-06): moldes `act_templates.py`, importar com `import_act.py <atividade>
