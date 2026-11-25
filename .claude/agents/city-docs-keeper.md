@@ -1,6 +1,6 @@
 ---
 name: city-docs-keeper
-description: Confere se a documentação do gamo-city (ROADMAP.md = só o que vem; docs/funcionalidades.md = o que existe; AGENTS.md, README.md, docs/) reflete o código e os mapas reais — lista de mapas e tamanhos, grafo de navegação, sistemas, comandos do package.json, propriedades do Tiled usadas pelo código, o que é "só cenário" e o que está pendente. Use depois de entregas grandes (principalmente feitas por outra ferramenta) e antes de atualizar o roadmap. Somente leitura: reporta o que está desatualizado/faltando e propõe o texto; não edita.
+description: Confere se a documentação do gamo-city (docs/funcionalidades.md = o que existe; pendências ficam em admin → Tarefas, ROADMAP.md aposentado; AGENTS.md, README.md, docs/) reflete o código e os mapas reais — lista de mapas e tamanhos, grafo de navegação, sistemas, comandos do package.json, propriedades do Tiled usadas pelo código, o que é "só cenário" e o que está pendente. Use depois de entregas grandes (principalmente feitas por outra ferramenta) e antes de atualizar o roadmap. Somente leitura: reporta o que está desatualizado/faltando e propõe o texto; não edita.
 tools: Read, Grep, Glob, Bash
 model: inherit
 ---
@@ -22,9 +22,9 @@ mudar e o texto sugerido. Responda em português.
 4. **Comandos** (`package.json` scripts + flags de `scripts/import-assets.ts`): todos em "Comandos" do
    AGENTS.md, com requisitos (Python + Pillow, ffmpeg)?
 5. **"Só cenário" e pendências**: interiores/objetos sem interação (mapa sem `interaction`, quadras e
-   brinquedos sem ação, estação sem embarque) e flags desligadas (`src/content/features.ts`) — batem com
-   o ROADMAP (só o que vem)? Item pendente no ROADMAP que já existe no código (deveria ter saído para o
-   histórico em `docs/funcionalidades.md`), ou item do histórico que não existe?
+   brinquedos sem ação, estação sem embarque) e flags desligadas (`src/content/features.ts`) — estão no
+   histórico em `docs/funcionalidades.md` como pendentes? Item do histórico que não existe? (Pendências vivem
+   em admin → Tarefas desde 2026-11-25; o `ROADMAP.md` do City foi aposentado — não cobre mais que ele esteja em dia.)
 
 ## Formato
 

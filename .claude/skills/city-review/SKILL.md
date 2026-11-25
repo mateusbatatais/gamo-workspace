@@ -34,9 +34,9 @@ Revisão do **gamo-city** antes de considerar uma tarefa pronta ou publicar.
    do usuário; catálogo igual ao da API; `docs/mapa-das-missoes.md` atualizado.
 
 5. **Docs no mesmo commit.** `docs/funcionalidades.md` (histórico do que mudou), `docs/para-conferir.md`
-   (como testar), `ROADMAP.md` (só o que vem: tire o item entregue), `AGENTS.md` (como funciona, comandos,
+   (como testar), pendência nova vira tarefa no admin → Tarefas (seção "City: …"; o `ROADMAP.md` foi aposentado em 2026-11-25, ver AGENTS.md da raiz), `AGENTS.md` (como funciona, comandos,
    propriedades do Tiled). Arte/som não exigem crédito. Entrega grande ou feita por outra ferramenta:
-   rode o agent `city-docs-keeper` antes de atualizar o roadmap.
+   rode o agent `city-docs-keeper` antes de fechar.
 
 6. **Publicar** (só quando pedido): tudo commitado → `pnpm deploy:vps` (o script recusa se houver
    alteração fora do git; mapa do usuário em edição → publicar de um `git worktree` limpo). Vagas de

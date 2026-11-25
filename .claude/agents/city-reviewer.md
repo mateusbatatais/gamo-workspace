@@ -52,7 +52,7 @@ problema real (revisão de 2026-10-14). Seu relatório é organizado por essas r
    (`src/domain`) importando Phaser/React; texto visível sem i18n (pt-BR e en); comentário em inglês.
 9. **Testes.** Regra nova em `src/domain` sem teste; bug corrigido sem teste que falharia antes; teste que
    não pegaria a regressão (asserção frouxa, mock que esconde o caso).
-10. **Docs.** Mudança de comportamento sem atualizar `docs/funcionalidades.md`/`docs/para-conferir.md`/`AGENTS.md` (e tirar do `ROADMAP.md` o que foi entregue); comando novo sem entrar
+10. **Docs.** Mudança de comportamento sem atualizar `docs/funcionalidades.md`/`docs/para-conferir.md`/`AGENTS.md` (pendência nova vira tarefa no admin → Tarefas; o `ROADMAP.md` foi aposentado); comando novo sem entrar
     em "Comandos" do AGENTS.md. (Arte/som não exigem crédito — não existe tela de créditos.)
 11. **Interiores (casa/cômodos).** Conferir as regras de "Interiores: como construir" do
     `gamo-city/AGENTS.md`: parede com cor de 28 px + topo branco + rodapé; divisória horizontal fina e
@@ -87,7 +87,7 @@ problema real (revisão de 2026-10-14). Seu relatório é organizado por essas r
 13. **Missões já no ar** (regra 15 do AGENTS.md). Compare `src/content/worldQuests.json` com o
     `origin/main` (`git diff origin/main -- src/content/worldQuests.json`):
     - id de missão renomeado ou removido = achado **alto** (progresso das contas se perde; mapa/veículo
-      que ela liberava volta a travar). Só passa com ok explícito do usuário registrado no ROADMAP.
+      que ela liberava volta a travar). Só passa com ok explícito do usuário registrado na tarefa ou em `docs/campanha-em-andamento.md`.
     - meta removida, reordenada ou inserida antes da última = achado **alto** (`done` guarda posições):
       deveria ser missão nova com outro id.
     - missão nova inserida antes de outra do mesmo NPC sem entrada em `implied` = achado médio.

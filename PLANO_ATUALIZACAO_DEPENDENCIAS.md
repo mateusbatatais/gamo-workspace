@@ -1,5 +1,7 @@
 # Plano de atualização de dependências
 
+> **Pendências deste plano estão em admin → Tarefas** (desde 2026-11-25). Este documento fica como desenho técnico e registro de decisões; o que falta fazer e o andamento ficam nas tarefas.
+
 Levantamento de 2026-11-21 (`pnpm outdated` nos 5 projetos). O que era simples (sem troca de versão principal) já foi atualizado e commitado no mesmo dia em api, web, admin e app. Aqui fica só o que exige etapa própria. Cada etapa é um commit (ou uma série curta) por projeto e precisa passar sozinha em tipos, lint, testes e build. A ordem vai do menor risco para o maior.
 
 Ao concluir uma etapa, marque-a com 🟢 e a data. Quando tudo estiver feito, este arquivo pode ser apagado.
