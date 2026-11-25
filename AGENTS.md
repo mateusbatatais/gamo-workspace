@@ -58,6 +58,7 @@
 - Se a tarefa constrói ou refaz um interior/mapa do gamo-city (casa, cômodo, gerador em `scripts/maps`, planta em `art-src`), siga a skill `/montar-interior` (piso do LimeZu, cômodo cheio como a referência, kits modulares, escada pronta, alinhamento pela base, prévia conferida cômodo a cômodo).
 - Se a tarefa mexe no personagem 32×64 do gamo-city (poses/animações pedidas à IA, veículos montados, mapa de partes, roupa básica, peças), siga a skill `/fabrica-personagem` (moldes, prompts, importação, erros já cometidos) e rode o agent `character-hd-reviewer` antes de commitar.
 - Se a tarefa corrige um bug de comportamento ou adiciona/altera uma funcionalidade (gamo-web, gamo-app ou gamo-api), rode `/test-coverage-review` antes de considerar a tarefa concluída (ver `.claude/skills/test-coverage-review/SKILL.md`). Existe um catálogo completo de gaps de teste por repo em `TESTING_GAPS.md` (raiz de cada projeto) — consulte antes de assumir que uma área já está coberta.
+- Se a tarefa cria, muda de situação (beta, desligada, aposentada) ou remove uma funcionalidade (de usuário ou do admin), atualize o **catálogo de funcionalidades** (admin → Funcionalidades, tabela `FeatureEntry`, desde 2026-11-25). A IA não escreve no banco de produção: no resumo final, entregue a ficha pronta (nome, resumo de uma frase, área, plataformas, situação, onde fica no site/app/admin, palavras-chave) para o dono cadastrar em 1 minuto. Muitas fichas de uma vez → migration de dados no gamo-api no padrão de `20261125180100_feature_catalog_initial_data` (INSERT só se o título não existir). Os `.md` de mapa continuam sendo a documentação técnica para as IAs; o catálogo é a lista para a equipe.
 - Se a tarefa entrega uma funcionalidade nova voltada ao usuário final (web ou app) que faça sentido o usuário descobrir — não é qualquer ajuste interno/admin/infra —, avalie se ela deve entrar na página `/features` do `gamo-web` (mapa completo de funcionalidades, linkado só a partir do último passo do onboarding, sem link em nenhum menu). Ver `gamo-web/AGENTS.md` (seção "Página `/features`") para o passo a passo de como atualizar.
 
 ---
@@ -134,6 +135,8 @@ Worker `gamo-error-page` nas rotas `www.gamo.games/*` e `gamo.games/*` mostra p�
 ---
 
 ## Mapa de Funcionalidades por Projeto
+
+**Lista para a equipe (o que existe, onde fica, situação):** admin → **Funcionalidades** (`/features` do gamo-admin; busca e filtros; Gabriel e Mateus editam). Os arquivos abaixo são a documentação técnica (regras, rotas, detalhes de implementação) para quem mexe no código.
 
 - App mobile → [gamo-app/gamo_app_feature_map.md](./gamo-app/gamo_app_feature_map.md)
 - Admin panel → [gamo-admin/gamo_admin_map.md](./gamo-admin/gamo_admin_map.md)
