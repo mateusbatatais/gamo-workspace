@@ -40,7 +40,7 @@ O build quebra no Next 16.4: o Turbopack não resolve o worker que o `@ffmpeg/ff
 2. Subir `next`, `eslint-config-next` e `@next/eslint-plugin-next` juntos.
 3. Testar: cortar um vídeo no post do feed (curto e longo), build, páginas públicas principais.
 
-## Etapa 3: Stripe
+## 🟢 Etapa 3: Stripe — 2026-11-28
 
 - **api**: `stripe` 22 → 23. Ler o changelog (versão da API do Stripe muda).
 - **web**: `@stripe/stripe-js` 9 → 10 e `@stripe/react-stripe-js` 6 → 7, juntos.
