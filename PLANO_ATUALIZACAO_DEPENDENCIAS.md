@@ -50,11 +50,13 @@ O build quebra no Next 16.4: o Turbopack não resolve o worker que o `@ffmpeg/ff
 
 `firebase` 12 → 13. Testar login com Google, Apple e Facebook, sessão expirada e telefone.
 
-## Etapa 5: Vitest 5 (api, web, admin)
+## 🟢 Etapa 5: Vitest 5 (api, web, admin) — 2026-11-28
 
-O gamo-city já está no Vitest 5 e serve de referência. Subir `vitest` e os `@vitest/*` juntos em cada projeto. No web, conferir também os testes do Storybook (`@storybook/addon-vitest`). Critério: suíte inteira passando no pre-commit/pre-push.
+O gamo-city já está no Vitest 5 e serve de referência. Subir `vitest` e os `@vitest/*` juntos em cada projeto (junto com `@testing-library/jest-dom` 8 em web e admin). No web, `@storybook/addon-vitest` 10.6.x já declara suporte a Vitest 5 (`^4 || ^5`). Suíte inteira passando nos 3 projetos.
 
-## Etapa 6: react-router 8 no admin
+## ⏸️ Etapa 6: react-router 8 no admin (bloqueada por `@refinedev/react-router`)
+
+> Conferido em 2026-11-28: a última versão publicada de `@refinedev/react-router` (`2.0.4`) exige `"react-router": "^7.0.2"` em `peerDependencies` e ainda não suporta `react-router` 8. Etapa interrompida conforme regra do plano; retomar quando o Refine lançar suporte à v8.
 
 O admin está na 7 e o import aparece em ~87 arquivos. O gamo-city já usa a 8. Seguir o guia de migração e abrir todas as páginas do admin depois (listas, edição, aprovações, financeiro).
 
