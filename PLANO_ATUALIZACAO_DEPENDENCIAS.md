@@ -32,7 +32,7 @@ Um commit por pacote, com o teste da tela que ele afeta.
 | web, admin | `jsdom` 31 + `@testing-library/jest-dom` 8 | — | Só testes; suíte inteira passando. |
 | city | `i18next` 27 + `react-i18next` 18 | — | Juntos; `pnpm verify` e `/city-review`. |
 
-## Etapa 2: Next 16.4 no web
+## 🟢 Etapa 2: Next 16.4 no web — 2026-11-28
 
 O build quebra no Next 16.4: o Turbopack não resolve o worker que o `@ffmpeg/ffmpeg` cria com `new URL(..., import.meta.url)` (corte de vídeo do post, `utils/video-trim.ts`).
 
