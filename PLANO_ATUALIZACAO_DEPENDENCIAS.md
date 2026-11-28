@@ -46,7 +46,7 @@ O build quebra no Next 16.4: o Turbopack não resolve o worker que o `@ffmpeg/ff
 - **web**: `@stripe/stripe-js` 9 → 10 e `@stripe/react-stripe-js` 6 → 7, juntos.
 - A Stripe só atende vendedor de fora do Brasil. Testar em modo de teste: compra com cartão, recusa e "processing".
 
-## Etapa 4: Firebase 13 no web
+## 🟢 Etapa 4: Firebase 13 no web — 2026-11-28
 
 `firebase` 12 → 13. Testar login com Google, Apple e Facebook, sessão expirada e telefone.
 
