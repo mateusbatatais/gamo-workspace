@@ -56,7 +56,7 @@ Mais estas:
    Valem as mesmas regras de quem pode ver a página pública (`getPublicSet`: checklist público +
    privacidade da coleção + bloqueio entre usuários). Checklist privado e oficial não recebem
    curtida nem comentário.
-3. **Decisões padrão (confirmar):**
+3. **Decisões do Mateus (2026-11-28):**
    - curtir dá XP como na lista (`LIKE_GIVEN`/`LIKE_RECEIVED`, sem XP em curtida própria, revertido
      ao descurtir);
    - comentário notifica o dono com o tipo novo `COLLECTION_SET_COMMENT` (categoria social);
@@ -109,8 +109,8 @@ há tela que grave esse prazo hoje (vira tarefa no roadmap).
 
 ## Etapa 3 — Desafio do ano: zerar N jogos
 
-**Decisão padrão (confirmar): o desafio é o checklist "Jogos que zerei no ano" (`GAME_FINISHED_YEAR`),
-com uma meta.**
+**Decidido pelo Mateus (2026-11-28): o desafio é o checklist "Jogos que zerei no ano"
+(`GAME_FINISHED_YEAR`), com uma meta.**
 - **Banco:** `CollectionSet.goal Int?` (a meta N). Só faz sentido em `GAME_FINISHED_YEAR`.
 - **O que conta:**
   - jogos distintos com `GamePlay` BEATEN ou COMPLETED e `finishedAt` dentro do ano;
@@ -118,7 +118,7 @@ com uma meta.**
   - rejogar o mesmo jogo conta uma vez.
 - **Fonte da verdade: `GamePlay`.** O `UserGame.progress` continua como espelho antigo (gatilhos do
   banco); não migrar agora.
-- **Recompensa (confirmar):** XP fixo (sugestão 500) uma única vez por ano ao bater a meta, com
+- **Recompensa (decidida):** 500 de XP uma única vez por ano ao bater a meta, com
   proteção contra marcar/desmarcar, no padrão `XPTransaction.metadata` de `collectionSet.xp.ts`.
   Mais um post no feed "Fulano completou o desafio do ano" se o checklist for público.
 - **Web e app:**

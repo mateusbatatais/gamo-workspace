@@ -105,13 +105,10 @@ Mais estas:
    - Fica em "só relatório" por uma semana. Ligar de verdade é uma tarefa nova, depois de ler os
      relatórios.
 
-## Etapa 5 — Clarity (gravação de sessão)
+## ~~Etapa 5 — Clarity~~ (decidido: não fazer)
 
-- Feed, perfil e comentários não têm `data-clarity-mask`. Combinar com o Mateus uma de duas
-  saídas:
-  - **(A, recomendada)** ligar o modo de máscara "Strict" no painel do Clarity (sem código);
-  - **(B)** marcar essas áreas com `data-clarity-mask` no código.
-- Se for (B), fazer e testar.
+Decisão do Mateus (2026-11-28): **não precisa de máscara extra no Clarity**. Feed, perfil e
+comentários são conteúdo público. Não mexer.
 
 ---
 
@@ -119,10 +116,9 @@ Mais estas:
 
 Entregue ao Mateus:
 1. commits por repositório;
-2. o que ele precisa aplicar (Caddyfile na VPS) e conferir (HSTS e Clarity no painel);
+2. o que ele precisa aplicar (Caddyfile na VPS) e conferir (HSTS no painel da Cloudflare);
 3. o que ficou de fora;
 4. pendências no formato da inclusão rápida, incluindo `CSP: ligar de verdade depois de 1 semana
    de relatórios #tarefa !normal +site`.
 
-Rode a revisão LGPD na Etapa 4 (endpoint de relatório) e na Etapa 5 (Clarity). O Claude confere
-antes do push.
+Rode a revisão LGPD na Etapa 4 (endpoint de relatório). O Claude confere antes do push.

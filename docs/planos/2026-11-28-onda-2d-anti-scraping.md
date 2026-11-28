@@ -3,7 +3,7 @@
 > Plano para executar no Antigravity. Levantado no código pelo Claude em 2026-11-28.
 > Desenho técnico: `gamo-api/docs/ANTI_SCRAPING_ROADMAP.md` (etapas 2, 3, 4 e "pendências menores").
 > Tarefas de origem em **admin → Tarefas**:
-> - #68 revisar Termos e Privacidade (**do Mateus**: ler e aprovar);
+> - #68 revisar Termos e Privacidade (Mateus aprova; o Antigravity faz 2 ajustes pequenos);
 > - #69 coletar logs e calibrar;
 > - #70 ligar o bloqueio e acompanhar;
 > - #73 pendências menores.
@@ -44,13 +44,32 @@ Mais estas:
 
 ---
 
-## Etapa 1 — Termos e Privacidade (Mateus)
+## Etapa 1 — Termos e Privacidade
 
-O Mateus lê e aprova os trechos já publicados. Antigravity: **não mexa no texto** sem o ok. Se ele
-pedir mudança, mude pt e en juntos e atualize o `lastUpdated`.
+Os trechos sobre robôs já foram **escritos e publicados em 2026-10-28** (gamo-web `69317e08`). O que
+falta é o Mateus ler e dar o ok. A recomendação do Claude é **aprovar como está**, com dois ajustes
+pequenos, que o Antigravity faz:
 
-Já corrija o banner de beta (`pt.json` ~5142 e `en.json`): tire a menção a "scraping" e diga que os
-dados vêm de bases públicas e da comunidade. Mostre o texto ao Mateus antes.
+1. **Privacidade › direitos do titular** (`Privacy.sections.userRights.items`, em `pt.json` ~4608 e
+   em `en.json`): na frase sobre revisão de decisões automatizadas, incluir "limitação temporária de
+   acesso por padrão de coleta automatizada" entre os exemplos. É o que a lei pede (LGPD art. 20)
+   para essa limitação automática.
+2. **Banner de beta** (`pt.json` ~5142 e `en.json`): tirar a frase de que os dados "são obtidos via
+   scraping". Dizer que vêm de bases públicas e da comunidade. Hoje o próprio site se contradiz com os
+   Termos.
+
+Sempre pt e en juntos, atualizando o `lastUpdated` da Privacidade. Mostre os dois textos ao Mateus
+antes de commitar.
+
+**Trechos já publicados, para o Mateus conferir** (em `gamo-web/messages/pt.json`):
+- **Termos › condutas proibidas** (~4840-4843): proíbem robôs e scrapers, chamar a API fora do site e
+  do app, copiar a base para outro produto, treinar IA com os dados sem autorização e contornar
+  limites.
+- **Termos › propriedade intelectual** (~4824): o catálogo é base de dados protegida (Lei 9.610/98).
+- **Termos › encerramento** (~4884-4885): coleta automatizada pode encerrar a conta. Acesso em volume
+  pode ser limitado por 24 h, sem encerrar a conta, com revisão pelo contato@gamo.games.
+- **Privacidade › dados coletados, finalidade e retenção** (~4481, ~4511, ~4589): conta acessos por IP
+  ou conta só para limitar abuso; contagem na memória por até 24 h; IP truncado nos registros.
 
 ## Etapa 2 — Coletar uma semana de logs
 

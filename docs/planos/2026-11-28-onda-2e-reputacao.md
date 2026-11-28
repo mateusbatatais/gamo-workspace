@@ -59,8 +59,8 @@ ativar anúncio e vender online, e por quê:
 - (Etapa 3) restrição por reputação.
 
 Trocar as checagens espalhadas por essa função em todos os pontos acima. **Comportamento igual ao de
-hoje**, com uma exceção para decidir com o Mateus: incluir `riskRestrictedAt` na criação de anúncio?
-(Recomendado: sim, porque hoje o vendedor restrito anuncia e só o checkout falha.)
+hoje**, com uma exceção já decidida pelo Mateus: `riskRestrictedAt` passa a impedir criar e ativar
+anúncio (hoje o vendedor restrito anuncia e só o checkout falha).
 
 **Testes:** cada ponto de criação usa a função; mensagens e códigos de erro iguais aos atuais.
 
@@ -112,12 +112,18 @@ Entregue ao Mateus os números da simulação. **Ele escolhe os limites finais a
 
 ---
 
-## Decisões que o Mateus precisa dar (antes da Etapa 2)
+## Decisões do Mateus (2026-11-28): seguir as recomendações deste plano
 
-1. Os limites padrão acima (mínimo 5, aviso abaixo de 3,5, restrito abaixo de 3,0, saída com 3,3).
-2. O que o "restrito" bloqueia (sugestão acima) e se inclui aceitar oferta.
-3. Isentar HIGH e Loja Verificada (sugestão: sim, só alerta).
-4. Incluir `riskRestrictedAt` na criação de anúncio (Etapa 1).
+1. **Limites:**
+   - mínimo de 5 avaliações verificadas;
+   - aviso abaixo de 3,5;
+   - restrito abaixo de 3,0;
+   - sai da restrição com 3,3.
+   Os números finais ainda podem mudar depois que ele vir a simulação (fim da Etapa 2).
+2. **O "restrito" bloqueia:** anúncio novo, reativação, venda online e leilão novo. **Aceitar oferta
+   continua liberado** (é venda de anúncio que já existe).
+3. **Isenção:** contas HIGH e Lojas Verificadas não são restringidas; só geram alerta para a equipe.
+4. **`riskRestrictedAt` passa a impedir criar anúncio** (Etapa 1).
 
 ## Quando terminar
 
