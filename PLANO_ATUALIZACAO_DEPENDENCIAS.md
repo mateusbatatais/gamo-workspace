@@ -12,7 +12,9 @@ Ao concluir uma etapa, marque-a com 🟢 e a data. Quando tudo estiver feito, es
 - **Prisma 8** (api): ainda em versão de testes (`8.0.0-rc`). Esperar a versão estável e ler o guia de migração.
 - **TypeScript 7** (todos): é o compilador novo, reescrito em Go. Esperar o `typescript-eslint`, o Next e o Vite declararem suporte; depois testar projeto a projeto, começando pelo gamo-city.
 
-## Etapa 1: pacotes pequenos e isolados (baixo risco)
+## 🟢 Etapa 1: pacotes pequenos e isolados (baixo risco) — 2026-11-28
+
+> Concluída para `gamo-api`, `gamo-web` e `gamo-admin`. Exceções registradas: `@testing-library/jest-dom` 8 exige Vitest 5 e sobe na Etapa 5; `i18next` 27 + `react-i18next` 18 no `gamo-city` ficou de fora porque o repo estava na branch `feat/campanha-c00` com trabalho em andamento de outra sessão.
 
 Um commit por pacote, com o teste da tela que ele afeta.
 
