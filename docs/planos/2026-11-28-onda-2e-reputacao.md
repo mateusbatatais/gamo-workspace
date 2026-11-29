@@ -136,3 +136,34 @@ Entregue ao Mateus:
 5. pendências no formato da inclusão rápida.
 
 O Claude confere antes do push.
+
+---
+
+## Situação em 2026-11-29: Etapas 1 e 2 em produção; Etapa 3 adiada
+
+Em produção há 13 vendedores com alguma avaliação de compra e **só 1 com 5 ou mais avaliações
+verificadas** (nota 4,93). Ligar a restrição hoje não afetaria ninguém e não dá para calibrar os
+limites sem dados. **Decisão do Mateus: a Etapa 3 fica no roadmap** (tarefa #35 no admin).
+
+**Gatilho para retomar:** cerca de 20 vendedores com 5 ou mais avaliações verificadas. A simulação
+roda toda noite (04:00) e fica em admin → Financeiro → Reputação (simulação). Enquanto isso, a
+suspensão manual (Onda 2A) cobre casos pontuais.
+
+**Desenho da Etapa 3 já revisado (usar quando retomar):**
+- `REPUTATION_ENFORCEMENT=false` por padrão. Desligado: tudo segue simulação, nada é enviado.
+  Ligado: a rotina grava `simulated: false` e `sellerEligibility.ts` bloqueia criar/ativar anúncio,
+  venda online e leilão novo para nível efetivo RESTRICTED (novo código 403
+  `SELLER_REPUTATION_RESTRICTED`, depois de ACCOUNT_BLOCKED e ACCOUNT_UNDER_REVIEW).
+- Override auditado em `SellerReputationStatus`: `overrideMode` (FORCE_ALLOW | FORCE_RESTRICT |
+  null), `overrideReason` obrigatório, `overrideById`, `overrideAt`; mais `lastNotifiedLevel` e
+  `lastNotifiedAt` para avisar uma vez por mudança de nível. Rota
+  `PUT /api/admin/users/:id/reputation-override` (SUPER_ADMIN, AuditLog
+  `SELLER_REPUTATION_OVERRIDE`).
+- Avisos (só ligado): notificação + e-mail pt/en ao entrar em WARNING, ao entrar em RESTRICTED (nota,
+  avaliações, o que fica suspenso, o que segue normal, nota de recuperação, contato@gamo.games) e ao
+  sair. EXEMPT_ALERT avisa só a equipe.
+- Telas: mensagem do 403 nos formulários; banner no painel de vendas (web `account/sales`, app
+  `app/sales.tsx`); admin com nível efetivo, override e o estado do enforcement.
+- Mantém liberado: tirar do ar, excluir, aceitar oferta em anúncio existente, compras, chat,
+  mediação e saques. Sem shadowban.
+- Revisão LGPD (art. 20) e ficha #107 do catálogo ao ligar.
