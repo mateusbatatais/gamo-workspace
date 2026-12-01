@@ -60,7 +60,10 @@ O gamo-city já está no Vitest 5 e serve de referência. Subir `vitest` e os `@
 
 O admin está na 7 e o import aparece em ~87 arquivos. O gamo-city já usa a 8. Seguir o guia de migração e abrir todas as páginas do admin depois (listas, edição, aprovações, financeiro).
 
-## Etapa 7: app, Expo SDK 55 → 58 (a maior)
+## 🟡 Etapa 7: app, Expo SDK 55 → 58 (código e testes concluídos em 2026-12-01; falta build/lojas)
+
+> SDK 55 → 56 → 57 → 58, `react-native` 0.88.1, `react` 19.3.0, `@testing-library/react-native` 14, `jest` 30, `jest-expo` 58, `@native-html/render` (no lugar de `react-native-render-html`), patches revisados (corrigidos upstream no SDK 58), plugins do `app.config.ts` atualizados e R8 (`enableMinifyInReleaseBuilds` + `enableShrinkResourcesInReleaseBuilds`) habilitado.
+> **Atenção ao ambiente local:** o SDK 56+ recusa `JAVA_HOME` em `.env` fora de `.env.local` (mover `JAVA_HOME` para `.env.local` ou usar `EXPO_NO_DOTENV=1`).
 
 Exige **build novo nas duas lojas**. Os aparelhos com o binário antigo deixam de receber OTA até atualizarem o app.
 
