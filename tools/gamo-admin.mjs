@@ -9,6 +9,7 @@
 // Uso (Node 18+):
 //   node tools/gamo-admin.mjs tasks list [--status TODO,INBOX] [--q texto] [--limit 50]
 //   node tools/gamo-admin.mjs tasks show 94
+//   node tools/gamo-admin.mjs tasks meta            (ids dos admins para --assignees 12,34)
 //   node tools/gamo-admin.mjs tasks create --title "..." [--description "..."] [--type TASK]
 //        [--priority NORMAL] [--platforms WEB,APP] [--section "..."] [--status INBOX] [--due 2026-12-31]
 //   node tools/gamo-admin.mjs tasks update 94 --status TODO --priority HIGH --due 2026-12-12
@@ -112,6 +113,7 @@ function taskFields(flags) {
   if (flags.due !== undefined) body.dueDate = flags.due === "null" ? null : String(flags.due);
   if (flags.reason !== undefined) body.blockedReason = String(flags.reason);
   if (flags.links !== undefined) body.links = csv(flags.links);
+  if (flags.assignees !== undefined) body.assigneeIds = csv(flags.assignees).map(Number);
   return body;
 }
 
@@ -136,6 +138,9 @@ async function tasks(cmd, positional, flags) {
     }
     case "show":
       return out(await call("GET", `/tasks/${id}`));
+    case "meta":
+      // Admins (para --assignees), seções usadas e contagens.
+      return out(await call("GET", "/tasks/meta"));
     case "create": {
       const body = taskFields(flags);
       if (!body.title) fail("--title é obrigatório");
