@@ -1,0 +1,32 @@
+{
+  "nota": "Rodar manualmente após o deploy (gamo-api, gamo-admin e gamo-web no ar). Na ficha 'Você quis dizer?', adicionar APP depois do OTA do gamo-app.",
+  "updateFeature16": {
+    "id": 16,
+    "payload": {
+      "title": "Aprovação de itens cadastrados por usuários",
+      "summary": "Triagem automática em camadas e ações rápidas no admin para validar, mesclar ou publicar itens cadastrados manualmente.",
+      "description": "- Triagem automática (cron a cada 15 min) limpa extras e plataformas do fim do nome, consulta nomes alternativos (GameAlias) sem gastar IA e aplica travas de edição especial (SPECIAL) e ano.\n- Pendentes repetidos aguardam em \"esperar e seguir\" (matchedVia: pending) e são resolvidos junto quando o mais antigo é aprovado ou mesclado.\n- Na aba Pendentes do admin (/games?tab=1): botão rápido \"Mesclar em\", aplicação em lote (até 50, bloqueando SPECIAL, plataforma ausente e destino pendente), \"Aprovar com o nome sugerido\" e checkbox \"Guardar como nome alternativo\".\n- Na edição do jogo (/games/edit/:id): cartão \"Nomes alternativos\" para gerenciar aliases (Admin, IGDB e Triagem).",
+      "area": "CATALOG",
+      "platforms": ["ADMIN"],
+      "status": "LIVE",
+      "adminPath": "/games?tab=1",
+      "tags": ["aprovacao", "triagem", "pendentes", "ia", "aliases", "catalogo"]
+    }
+  },
+  "createDidYouMean": {
+    "nota": "Plataformas só WEB por enquanto; incluir APP depois do OTA do gamo-app.",
+    "payload": {
+      "title": "Você quis dizer? no cadastro de jogo",
+      "summary": "Sugere jogos já existentes no catálogo enquanto o usuário digita o nome de um jogo manual.",
+      "description": "- Enquanto o usuário digita o nome do jogo no cadastro manual, busca até 3 correspondências no catálogo (incluindo o ano de lançamento e nomes alternativos).\n- Exibe aviso não bloqueante com os jogos sugeridos para escolher em 1 clique ou dispensar com \"Não é nenhum desses\".\n- Termos longos (10+ caracteres sem plataforma/ano) também usam busca por semelhança (pg_trgm) para pegar erros de digitação.",
+      "area": "CATALOG",
+      "platforms": ["WEB"],
+      "status": "LIVE",
+      "launchedAt": "2026-12-06",
+      "webPath": null,
+      "appScreen": null,
+      "adminPath": null,
+      "tags": ["busca", "cadastro", "duplicados", "sugestoes", "jogos", "catalogo"]
+    }
+  }
+}
