@@ -1,12 +1,15 @@
 # Plano: séries passam a vir só do IGDB (2026-12-11)
 
-> Plano para executar no Antigravity. O Claude conferiu o código e o banco de produção (só leitura)
-> em 2026-12-11 e vai **revisar** a entrega. Tarefa no admin: **#310**.
-> Fazer **uma etapa por vez**, cada uma com commit próprio e testes passando no pre-commit.
+> Tarefa no admin: **#310**. Escrito para o Antigravity, mas o **Claude executou as Etapas 1 a 3 e
+> parte da 4 em 2026-12-11** (o Antigravity estava sem cota). Ver "Andamento" no fim.
 
 ## Decisão do Mateus
 
-Séries vêm **só do IGDB** (entidade `collections`). A RAWG deixa de ser fonte de série. As séries
+Séries vêm **só do IGDB**. A RAWG deixa de ser fonte de série.
+**Ajuste de 2026-12-11 (Claude, com dados reais):** só com `collections` sumiriam Star Wars, Batman,
+Dragon Ball e Marvel, que no IGDB são **franquias**. Então: jogo sem coleção usa a **franquia**;
+franquia com o mesmo nome de uma coleção (ou com a maioria dos jogos numa coleção) segue a coleção, e
+coleções repetidas de mesmo nome viram a maior. Sem séries duplicadas. As séries
 atuais (vindas da RAWG) são migradas: as que existem no IGDB ganham o vínculo e o nome correto; as
 que não existem somem. Jogo em mais de uma coleção: o sistema escolhe sozinho pela regra abaixo, e o
 admin pode trocar.
@@ -193,3 +196,30 @@ montado em `/api/games/series`):
 3. Etapa 4 vai depois da migração aplicada.
 4. Site e app **não mudam**: continuam lendo `game.series` e `GET /games/series/:slug`. Não precisa
    de OTA.
+
+## Andamento (2026-12-11, Claude)
+
+Commits sem push:
+- **gamo-api:**
+  - `c8f87c2d`: Etapa 1;
+  - `364d3a19` e `011b79cb`: Etapas 2 e 3, com a franquia;
+  - `6bb12be4`: sync semanal liga série existente.
+- **gamo-admin:** `fc85e0e`: sub-aba **Jogos → IGDB → Séries**.
+
+**Simulação com os dados de produção** (só leitura, planejador rodado no PC):
+
+| O quê | Resultado |
+|---|---|
+| Séries | 1.316 hoje → 1.473 depois. 531 renomeadas (ex.: "The Legend" → "The Legend of Zelda", "Call Of" → "Call of Duty", "007" → "James Bond"), 942 novas (93 delas de franquia), 785 apagadas (ex.: "Imagine", "Spider", "X", "Series") |
+| Jogos que ganham série | 4.245 |
+| Jogos que trocam de série | 482 |
+| Jogos que perdem a série | 4.422, sendo 4.254 sem vínculo com o IGDB. Em coleções de usuários são 507, sendo 149 com vínculo (ex.: Bloodborne, The Last Guardian, que não têm série no IGDB) |
+
+- Nenhum nome repetido e nenhum slug repetido.
+- Rodar de novo depois de aplicar não muda nada.
+
+**Falta (Etapa 4, parte 2):**
+- **Botão "Atualizar do IGDB" no editar jogo:** mostra uma prévia de plataformas, descrição, datas,
+  gêneros e série; o botão da RAWG passa a cuidar só da galeria.
+- **Página de gestão de séries:** renomear (gravando `nameLocked`), mesclar, tirar jogo e apagar.
+- **Opcional:** rodar a reconciliação do IGDB antes de aplicar, para menos jogos perderem a série.
