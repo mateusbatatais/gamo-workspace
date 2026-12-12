@@ -218,8 +218,21 @@ Commits sem push:
 - Nenhum nome repetido e nenhum slug repetido.
 - Rodar de novo depois de aplicar não muda nada.
 
-**Falta (Etapa 4, parte 2):**
-- **Botão "Atualizar do IGDB" no editar jogo:** mostra uma prévia de plataformas, descrição, datas,
-  gêneros e série; o botão da RAWG passa a cuidar só da galeria.
-- **Página de gestão de séries:** renomear (gravando `nameLocked`), mesclar, tirar jogo e apagar.
-- **Opcional:** rodar a reconciliação do IGDB antes de aplicar, para menos jogos perderem a série.
+**Etapa 4, parte 2 (2026-12-11, Claude, depois do push das etapas 1–3):**
+- **Botão "Atualizar do IGDB"** no editar jogo (`gamo-api/src/modules/gameIgdbRefresh/` e
+  `GameIgdbRefreshCard.tsx`):
+  - a prévia não grava nada;
+  - plataformas e gêneros só somam;
+  - a série sugerida é a série que já existe para a coleção ou franquia;
+  - aplicar consulta o IGDB de novo e grava só o que foi marcado.
+- **O botão da RAWG não mudou de comportamento.** Ele já só preenchia galeria, cores, nota e ESRB,
+  e descrição e data só quando estavam vazias. O cartão agora explica isso.
+- **Gestão de séries** (`gamo-api/src/modules/seriesAdmin/` e sub-aba **Jogos → IGDB → Gerenciar
+  séries**):
+  - renomear mantém o slug e grava `nameLocked`;
+  - tirar um jogo deixa o jogo travado sem série;
+  - mesclar passa o vínculo do IGDB para a série que fica, quando ela não tem;
+  - apagar deixa os jogos travados sem série;
+  - mesclar e apagar são só para SUPER_ADMIN.
+- **Ficou de fora:** a importação de jogo novo pelo IGDB não liga a série na hora. O sync semanal
+  liga em até 1 semana.
