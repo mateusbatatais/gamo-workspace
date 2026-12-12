@@ -236,3 +236,24 @@ Commits sem push:
   - mesclar e apagar são só para SUPER_ADMIN.
 - **Ficou de fora:** a importação de jogo novo pelo IGDB não liga a série na hora. O sync semanal
   liga em até 1 semana.
+
+**Depois da migração aplicada (2026-12-12, Claude):** o Mateus aplicou a troca inicial e a
+ferramenta de uma vez saiu.
+- **Séries novas sozinhas:** no fim da passada do sync semanal do IGDB entra a tarefa
+  `series-igdb-sync` no import-worker (`seriesIgdb.service.ts`), com o cálculo
+  `buildSeriesGrowthPlan`. Ela só soma:
+  - cria a série de coleção ou franquia com 2 ou mais jogos livres;
+  - liga jogo sem série à série que já existe do grupo, mesmo sendo o único livre;
+  - nunca renomeia, apaga nem tira jogo de série;
+  - audita `SERIES_IGDB_SYNC`.
+- **Saíram:** a prévia, o aplicar, as rotas `/api/admin/series-igdb/*`, a sub-aba antiga
+  "Séries" e a busca por nome parecido ou jogos em comum, que só servia para casar as séries
+  da RAWG. A sub-aba "Gerenciar séries" virou **Jogos → IGDB → Séries** (`igdb=series`).
+- **`Game.noSeries` e `Series.nameLocked` saíram do código e do `schema.prisma`:**
+  - "Sem série" agora é a caixa **"Série fixa (o IGDB não troca)"** (`seriesLocked`) no
+    criar e editar jogo. Escolher uma série marca a caixa sozinha; marcada sem série deixa o
+    jogo sem série de propósito; desmarcar devolve o jogo ao IGDB.
+  - `nameLocked` perdeu a função, porque nada renomeia série sozinho.
+  - As colunas continuam no banco até o deploy seguinte, porque `deploy/swap.sh` roda as duas
+    versões juntas por cerca de 1 minuto. Apagar com uma migration própria depois deste
+    deploy (tarefa no admin).
