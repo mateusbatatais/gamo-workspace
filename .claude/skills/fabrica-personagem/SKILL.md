@@ -94,9 +94,10 @@ O lado esquerdo **nunca** tem molde: é o direito espelhado.
 | Caminhada | `walk_templates.py` | `import_walk.py <frente\|costas\|lado> <img>` |
 | Sentado | `sit_template.py` | `import_pose.py sentado-lado <img>` |
 | Dança | `dance_template.py` | `import_dance.py <img>` |
+| Atalhos do site/app (tocar, espiar, abertura, acenar) | `helper_templates.py` | `import_helper_anim.py <nome> <img>` → `build_helper_sheet.py` (`atalhos-sheet.png`) |
 | Veículo parado (moto) | `vehicle_templates.py` | `import_vehicle.py <veículo> <img>` |
 | Remada/pedalada | `vehicle_anim_templates.py [veículo]` | `import_vehicle.py <veículo> <img> <lado\|costas\|frente>` |
-| Mapa de partes (a pé) | `parts_templates.py <nome> <anim:dir[:parte]>...` | `import_parts.py <img> <nome>` |
+| Mapa de partes (a pé / atalhos) | `parts_templates.py <nome> <anim:dir[:parte]>` (ou `atalhos:<nome>[:parte]`) | `import_parts.py <img> <nome>` (`fix_parts_hands.py` depois) |
 | Mapa de partes (montado) | `parts_templates.py <nome> rider:<veículo>:<dir>` | `import_parts.py <img> <nome>` |
 | Patins | — (código) `make_roller.py` | — |
 | Folha do corpo | `build_base_body.py` | — |
@@ -233,6 +234,16 @@ Recorte / importação:
   imagem → encaixar pela cabeça/ombros (linhas 0–39); halo claro da borda (cinza > 222) e a moldura
   da caixa (risco reto de 1 px) entram como "cinza" se não forem filtrados; nada acima da última
   linha da cabeça (mapa de partes). Pedido de "kimono longo" voltou como kimono de luta.
+
+Atalhos do site/app (2026-12-16):
+- **Espiar:** a IA desenhou o personagem de costas/3/4 (pedimos de frente) e pôs a parede ~5 px
+  mais à direita do molde. Alinhar o corpo pela parede do molde (x=18) empurrou a cabeça para fora
+  da borda esquerda (bochecha cortada, sem contorno). Encaixar pela cabeça (contorno esquerdo em
+  x≥1) e só depois cortar o que passar da parede; conferir a coluna 0–1 de todos os quadros.
+- Correção de mapa de partes por caixa fixa (`fix_helper_parts`) vale só para aquela importação:
+  reimportou a arte ou o mapa, refazer as caixas.
+- Mão que acena desenhada fina (2 px, com buracos) vira "gancho" com manga comprida: pedir a mão
+  aberta com 4–5 px de largura.
 
 Patins:
 - Bota de lado pelo **cano no tornozelo** + apagar o pé que sobra fora da bota **só de lado**
