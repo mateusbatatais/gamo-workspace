@@ -2,6 +2,30 @@
 
 Data: 2026-12-20. Executor: Claude (ou Antigravity/Copilot por etapa). Revisão: Claude.
 
+## Situação (2026-12-21)
+
+**ADIADO por decisão do Mateus: não fazer agora.** Nada foi implementado; o documento guarda o
+plano, o estudo de capacidade e as decisões em aberto para retomar sem refazer a pesquisa.
+Tarefa no admin: #346 (Caixa de entrada). Para retomar, ver "Como retomar" no fim.
+
+## O que muda para quem usa (explicação curta, para retomar a conversa)
+
+O Meilisearch é um programa gratuito só de busca, num container pequeno na VPS. O banco continua
+sendo a fonte da verdade; o Meilisearch guarda uma cópia resumida do catálogo só para buscar.
+
+| A pessoa digita | Hoje | Com o Meilisearch |
+|---|---|---|
+| "zelda ocarian" (erro de digitação) | nada | Zelda: Ocarina of Time |
+| "ff7" | quase nada | Final Fantasy VII (sinônimo) |
+| "final fantasy 7" | erra o VII | acha (sinônimo de número romano) |
+| "gta sa" | nada | GTA: San Andreas (sinônimo) |
+| "mega drive" ou "genesis" | só um dos nomes | os dois |
+| "playstation 2 slim" × "slim playstation 2" | depende da ordem | igual |
+
+Também: resultados mais bem ordenados (popular na frente quando empata) e resposta em poucos ms.
+Site e app não mudam: continuam chamando `GET /search` da API, que passa a perguntar ao
+Meilisearch e volta para o Postgres se ele cair ou demorar mais de 300 ms.
+
 ## Problema
 
 A busca aberta (caixa de busca do site e do app, catálogo, anúncios, pessoas) erra quando a pessoa
@@ -198,4 +222,13 @@ cd /opt/gamo && docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" 
 
 Para medir o pico de um build: `docker stats` do `buildx_buildkit_gamo-limited0` durante o job, ou
 `--extendedDiagnostics` localmente para o TypeScript.
+
+## Como retomar
+
+1. Responder as decisões em aberto ("Decisões para o Mateus": 1 e 2; a 3 já foi respondida).
+   Recomendação registrada: Meilisearch, começando só pelo catálogo (Etapas 0–2).
+2. Refazer as medições de "Como repetir as medições": o catálogo cresce e a memória livre muda.
+3. Seguir a ordem da "Conclusão": Etapa -1 (builder) → Etapa 0 → Etapa 1 no staging → produção.
+   A Etapa -1 e a Etapa 0 valem a pena mesmo se o Meilisearch for descartado.
+4. Mover a #346 para "Fazendo" e comentar na tarefa o que foi decidido.
 
