@@ -112,14 +112,20 @@ Sem e-mail quando não houve nada.
    duplicata de texto; pendentes iguais "mesclaria o mais novo no mais antigo"), só simulação.
    R3 (`missing` em `hardwareAiTriage.catalog.ts`) e o botão "Reavaliar" do hardware: Copilot.
 2. **Hardware** (R1, R2, R3) e ligar `TRIAGE_HARDWARE_RESOLUTION=auto` depois da conferência.
-3. **Jogos** (R4, R5) e **plataformas** (R6), com chaves próprias. ✅ A parte automática de R4
-   para não licenciados e filmes foi implementada pelo Copilot (#354; commits admin `9fadf6a`,
-   API `9d10a593`; sem push).
-   R4 usa `TRIAGE_GAME_KIND_RESOLUTION=auto`; hardware ainda simula, e `report`/`off` preservam
-   seus modos. R5 e R6 continuam pendentes. Não ligar a variável de ambiente até conferência.
-   **R4 — parte do Copilot (#354):** piratas/multijogos são aprovados apenas para a
-   coleção de quem cadastrou (`personalOnly`); filmes são aprovados com `(UMD Movie)` no PSP ou
-   `(Filme)` nas outras plataformas, sem duplicar o sufixo. Hardware permanece em simulação.
+3. ✅ **Jogos** (R4, R5) e **plataformas** (R6), com chaves próprias. R4 usa
+   `TRIAGE_GAME_KIND_RESOLUTION`; R5 usa `TRIAGE_OFFICIAL_NAME_RESOLUTION`; R6 usa
+   `TRIAGE_PLATFORM_REMAKE`. Sem valor, R5/R6 ficam em `report`; `off` preserva o comportamento
+   anterior. Não alterei variáveis de ambiente.
+   **R4 — Copilot (#354):** piratas/multijogos são aprovados apenas para a coleção de quem cadastrou
+   (`personalOnly`); filmes são aprovados com `(UMD Movie)` no PSP ou `(Filme)` nas outras
+   plataformas, sem duplicar o sufixo. Hardware permanece em simulação. Commits admin `9fadf6a`,
+   API `9d10a593`.
+   **R5/R6 — Copilot (#354, sem push):** R5 aprova com o nome oficial do IGDB apenas quando só o
+   nome difere e a IA concorda, gravando o nome digitado como alias; slug ocupado permanece para
+   revisão. R6 captura `remakeTitle` na chamada existente da IA e, em `auto`, só move o pendente
+   para um candidato forte que tenha a plataforma nova; a junção mantém o retrato para desfazer.
+   A lógica e os testes da triagem ficaram no commit API `31d3bcd6` (junto com trabalho de hardware
+   da etapa 2); parser da IA e mapa da API no commit `0a603ac4`.
 4. ✅ **Central de ações no admin + e-mail diário só com o aviso** (ver "Notificação"; implementação
    entregue nesta tarefa). Commits: API central/migration `1371d230`, admin `9dfc50a` e API do
    aviso diário `8452d5da`.
