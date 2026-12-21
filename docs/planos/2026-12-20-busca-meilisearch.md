@@ -29,10 +29,19 @@ Por que ele: tolerância a erro de digitação pronta, sinônimos, filtros, orde
 (Java, 1–2 GB de RAM). Postgres com texto completo (`tsvector`) fica como plano B: não resolve erro
 de digitação sem voltar ao trigram que derrubou a CPU.
 
-**Custo:** zero em dinheiro. Memória: ~150–400 MB para o catálogo (jogos + hardware) e mais um
-pouco com anúncios. **Atenção:** a VPS tem 7,7 GB e hoje sobra ~3 GB; o build da API morreu por falta
-de memória em 2026-12-20 (exit 137). Antes de subir o Meilisearch em produção, reduzir o builder
-(`gamo-limited`, hoje ~2 GB parado) ou o limite do container novo para 512 MB.
+**Custo:** zero em dinheiro. Memória: ver "Estudo de capacidade da VPS (2026-12-21)" abaixo — a
+estimativa original (~150–400 MB) foi feita sem saber o tamanho real do catálogo (228 mil jogos).
+Conclusão do estudo: **a VPS aguenta**, desde que o builder do deploy seja reduzido antes (Etapa -1)
+e a indexação do Meilisearch seja limitada (1 núcleo, ~256 MB, reindexação completa só de madrugada).
+
+### Etapa -1 — Abrir espaço na VPS (pequena, 1 sessão; vale com ou sem Meilisearch)
+
+1. Medir o pico de memória do build do **site** (Next.js) no builder `gamo-limited` — o da API já
+   foi medido (~0,5 GB desde 2026-12-21, ver abaixo).
+2. Baixar o teto do builder de 5 GB para ~3 GB (ou o pico medido do site + folga) em
+   `deploy/buildkitd.toml`/criação do builder, e liberar a memória dele ao fim de cada deploy (o
+   builder parado segura ~2 GB). Runbook: `gamo-api/deploy/README.md` › "Runner self-hosted".
+3. Conferir depois: `free -m` (swap em uso deve cair) e `docker stats --no-stream`.
 
 ### Etapa 0 — Medir antes de mexer (pequena, 1 sessão)
 
@@ -48,6 +57,10 @@ de memória em 2026-12-20 (exit 137). Antes de subir o Meilisearch em produção
 1. Serviço `search` (imagem oficial `getmeili/meilisearch` com versão fixa) no `docker-compose.yml`,
    staging primeiro: rede interna (sem porta pública), volume próprio, `MEILI_MASTER_KEY` e
    `MEILI_ENV=production` no env, limite 1 CPU / 512 MB. Sem backup: o índice é refeito do banco.
+   Limitar a indexação no próprio Meilisearch: `MEILI_MAX_INDEXING_THREADS=1` e
+   `MEILI_MAX_INDEXING_MEMORY=256Mb` (sem isso ele usa os 2 núcleos e disputa com a API).
+   No staging, medir o pico de uma indexação completa dos ~228 mil jogos ANTES da produção; depois
+   do teste, parar o Meilisearch do staging (não deixar dois rodando na mesma VPS).
 2. Índices `games` e `hardware` (variações de console + acessórios). Documento só com dado de
    catálogo: id, slug, nome, nomes alternativos (`GameAlias`, `aliases`), plataformas, ano, série,
    capa, aprovado, popularidade. Relevância: palavras → erro → proximidade → exatidão → popularidade.
@@ -88,7 +101,9 @@ Documentar no `deploy/README.md` e no `gamo_api_map.md`.
 1. **Meilisearch** (recomendado) ou ficar no Postgres com texto completo?
 2. **Começar pelo catálogo** (jogos + consoles + acessórios, Etapas 0–2) e deixar anúncios/pessoas
    para depois? (recomendado: é onde está a maior parte dos erros e não tem dado pessoal)
-3. **Memória da VPS:** reduzir o builder do deploy ou ir para um plano com mais RAM antes?
+3. ~~**Memória da VPS:** reduzir o builder do deploy ou ir para um plano com mais RAM antes?~~
+   **Respondida no estudo de 2026-12-21:** reduzir o builder (Etapa -1); plano maior só se o teste no
+   staging mostrar indexação bem acima de 512 MB.
 
 ## Regras
 
@@ -96,3 +111,91 @@ Documentar no `deploy/README.md` e no `gamo_api_map.md`.
   fallback para o Postgres (Meilisearch fora e lento) e o placar de buscas.
 - Staging primeiro (`./staging.sh api`), produção só com ok. Commits seletivos, sem push.
 - Nada de reindexação pesada dentro da API; nada de IA paga.
+
+## Estudo de capacidade da VPS (2026-12-21)
+
+Feito para responder "a VPS aguenta ou fica arriscado?". Medido na produção em 2026-12-21 ~08:20
+(horário de Brasília), com tudo no ar (produção + staging), sem build rodando.
+
+### Memória e máquina
+
+VPS Hostinger KVM 2: **7,7 GB de RAM, 2 CPUs**, swap de 2 GB (`/swapfile`), disco 96 GB (67 GB
+livres). `free -m`: 4,4 GB usados, **3,5 GB disponíveis**, **980 MB de swap em uso** (sinal de que a
+máquina já passou aperto — os builds de 2026-12-20/21).
+
+`docker stats --no-stream` (uso / limite):
+
+| Container | Memória | Limite |
+|---|---|---|
+| `buildx_buildkit_gamo-limited0` (builder do deploy, **parado**) | **2,05 GB** | 5 GB |
+| `postgres` | 618 MB | sem limite |
+| `api` | 457 MB | sem limite |
+| `web` | 294 MB | sem limite |
+| `import-worker` | 220 MB | 512 MB |
+| `world` | 155 MB | 768 MB |
+| `caddy` | 58 MB | sem limite |
+| staging (`api`/`world`/`web`) | 54 + 85 + 18 MB | 768/384/768 MB |
+| `coturn`, `dozzle` | 16 + 10 MB | — |
+
+O maior consumidor é o **builder do deploy**, mesmo parado: cresce a cada build e não devolve a
+memória. Durante um build pode ir a 5 GB. Foi isso (não o tráfego) que derrubou os deploys da API.
+
+### Os builds que estouraram (contexto)
+
+- 2026-12-20: `tsc` completo no build da imagem da API usou ~3,6 GB → VPS sem memória, exit 137,
+  runner da API caiu.
+- 2026-12-21 06:40: `tsc --noCheck` (tentativa de correção) ainda usou **3,8 GB** (medido localmente
+  com `--extendedDiagnostics`: 1 milhão de linhas de definições, a maior parte do client do Prisma) →
+  "JavaScript heap out of memory" com limite de 2,5 GB. Produção não caiu (build quebra antes da troca).
+- Correção (gamo-api 02a99c55, em prod 2026-12-21 07:08): `build:docker` = `scripts/transpile-build.mjs`
+  (`ts.transpileModule` arquivo por arquivo): **~0,5 GB e ~20 s**, JS idêntico byte a byte ao do tsc
+  (1.711 `.js`; 10 `.json` com o mesmo conteúdo). Checagem de tipos ficou só no pre-push.
+- Ainda NÃO medido: o build do site (Next.js), que é hoje o que mais pede ao builder.
+
+### Tamanho do que vai para o índice (produção, 2026-12-21)
+
+| Tabela | Linhas |
+|---|---|
+| `Game` | **228.400** |
+| `GameAlias` | 11.065 |
+| `ConsoleVariant` | 333 |
+| `Accessory` | 2.293 |
+
+O plano original falava em "catálogo" sem número; 228 mil jogos é bem mais do que a estimativa
+de ~150–400 MB supunha.
+
+### Quanto o Meilisearch pediria
+
+- **Busca:** leve — ~200–500 MB residentes para esse catálogo, CPU quase zero, poucos ms por busca.
+  O banco dele é mapeado em memória (LMDB); parte do "uso" é cache de página que o kernel devolve.
+- **Indexação:** é o pico. Indexar os 228 mil de uma vez usa muita CPU e memória; sem limite ocupa os
+  2 núcleos (mesmo tipo de problema da planilha de 2026-10-22). Controle: limite do container
+  (512 MB / 1 CPU), `MEILI_MAX_INDEXING_THREADS=1`, `MEILI_MAX_INDEXING_MEMORY=256Mb`, reindexação
+  completa só de madrugada (02h–05h, menor uso; atenção ao reinício automático do SO às 03:00 quando
+  há atualização pendente). No dia a dia só entram as poucas mudanças do catálogo pela `SearchOutbox`.
+- Disco: índice de alguns GB no máximo; há 67 GB livres.
+
+### Conclusão e ordem recomendada
+
+1. **Etapa -1** (reduzir o builder) antes de tudo — é o risco real, com ou sem Meilisearch.
+2. **Etapa 0** (buscas sem resultado): custo de memória zero e mostra o tamanho do problema.
+3. **Etapa 1 no staging** com os limites acima, medindo o pico da indexação completa; se passar
+   bem de 512 MB ou travar a máquina, reavaliar (aí sim plano com mais RAM). Parar o do staging depois.
+4. **Produção** com o fallback para o Postgres (timeout de 300 ms + `SEARCH_ENGINE=postgres`).
+
+Sem o passo 1, a soma (builder até 5 GB + Meilisearch indexando + produção) pode esgotar a memória
+durante um deploy. Com o passo 1, **não precisa de plano maior de VPS agora**.
+
+### Como repetir as medições
+
+```bash
+ssh -i ~/.ssh/gamo_staging_rsa deploy@179.198.100.200 'free -m; swapon --show; nproc; df -h /;
+  docker stats --no-stream --format "{{.Name}}\t{{.MemUsage}}\t{{.CPUPerc}}" | sort -k2 -h'
+# tamanho do catálogo (o usuário do banco NÃO é postgres; </dev/null por causa do exec)
+cd /opt/gamo && docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At \
+  -c "select count(*) from \"Game\""' </dev/null
+```
+
+Para medir o pico de um build: `docker stats` do `buildx_buildkit_gamo-limited0` durante o job, ou
+`--extendedDiagnostics` localmente para o TypeScript.
+
