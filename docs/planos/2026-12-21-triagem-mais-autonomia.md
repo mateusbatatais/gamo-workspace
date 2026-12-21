@@ -111,7 +111,9 @@ Sem e-mail quando não houve nada.
    R3 (`missing` em `hardwareAiTriage.catalog.ts`) e o botão "Reavaliar" do hardware: Copilot.
 2. **Hardware** (R1, R2, R3) e ligar `TRIAGE_HARDWARE_RESOLUTION=auto` depois da conferência.
 3. **Jogos** (R4, R5) e **plataformas** (R6), com chaves próprias.
-4. **Central de ações no admin + e-mail diário só com o aviso** (ver "Notificação").
+4. ✅ **Central de ações no admin + e-mail diário só com o aviso** (ver "Notificação"; implementação
+   entregue nesta tarefa). Commits: API central/migration `1371d230`, admin `9dfc50a` e API do
+   aviso diário `8452d5da`.
 5. Rodar uma vez sobre a fila atual (com o ok) e acompanhar uma semana.
 
 Estimativa: dos 115 de hoje, **cerca de 85 a 95** sairiam sozinhos; ficam os de dúvida real.
@@ -149,9 +151,10 @@ novos) fica dentro do teto diário de R$ 5 que já existe na API.
 
 Nada de vários e-mails. Admin ganha uma **central de ações** (ex.: Catálogo → "Para conferir"):
 lista única do que a IA fez e pede um olho (multijogos aprovados só para o dono, fotos sugeridas,
-trocas jogo → acessório, simulações) e do que ficou para decidir. Cada linha: o que foi feito,
-por quê, link, botões **Ok** / **Desfazer** (ou **Reabrir**). O e-mail diário só diz quantos itens
-há lá e leva o link — e só sai se houver algo novo. O e-mail atual por rodada da triagem sai.
+trocas jogo → acessório, simulações) e do que ficou para decidir. Cada linha mostra o que foi feito,
+por quê e o link do item. Na Etapa 4, as ações são somente **Ok** / **Ok nos marcados**; desfazer ou
+reabrir fica fora desta etapa. O e-mail diário só diz quantos itens novos há lá e leva o link — e só
+sai se houver novidade. O e-mail por rodada foi removido; a triagem continua rodando a cada 15 min.
 
 ### igdbId (pergunta do Mateus: "capa do IGDB sem igdbId, quando acontece?")
 
