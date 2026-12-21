@@ -99,6 +99,12 @@ Sem e-mail quando não houve nada.
    ✅ Código pronto em 2026-12-21; falta o push e rodar o alinhamento "todos".
 1. **Simulação das regras novas sobre os 115 de hoje** (sem mudar nada): tabela no admin/e-mail com
    "a IA faria X" para cada pacote. O Mateus confere por amostragem.
+   **Jogos feito em 2026-12-21** (gamo-api `24fa209f` parte da IA, `9cfd1b12`, `46045c26`; admin
+   `be74cd4`; sem push): a IA classifica o item na mesma chamada (jogo, não licenciado, filme,
+   hardware). R4 (`TRIAGE_GAME_KIND_RESOLUTION`) e R5 (`TRIAGE_OFFICIAL_NAME_RESOLUTION`) só simulam:
+   o motivo começa com "[Simulação]" e diz o que a IA faria. Botão no admin (Games → Pendentes)
+   "Reavaliar com a IA os parados em Revisar" devolve 50 por clique à triagem. Hardware (R1–R3) é a
+   próxima parte desta etapa.
 2. **Hardware** (R1, R2, R3) e ligar `TRIAGE_HARDWARE_RESOLUTION=auto` depois da conferência.
 3. **Jogos** (R4, R5) e **plataformas** (R6), com chaves próprias.
 4. **Central de ações no admin + e-mail diário só com o aviso** (ver "Notificação").
