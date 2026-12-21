@@ -105,6 +105,10 @@ Sem e-mail quando não houve nada.
    o motivo começa com "[Simulação]" e diz o que a IA faria. Botão no admin (Games → Pendentes)
    "Reavaliar com a IA os parados em Revisar" devolve 50 por clique à triagem. Hardware (R1–R3) é a
    próxima parte desta etapa.
+   **Hardware R1 e R2 feito em 2026-12-21** (gamo-api `7835d673`, sem push): `TRIAGE_HARDWARE_BUNDLE`
+   (filho de pai pendente "segue o pai") e `TRIAGE_HARDWARE_DUPLICATE_CONFIRM` (IA confere a
+   duplicata de texto; pendentes iguais "mesclaria o mais novo no mais antigo"), só simulação.
+   R3 (`missing` em `hardwareAiTriage.catalog.ts`) e o botão "Reavaliar" do hardware: Copilot.
 2. **Hardware** (R1, R2, R3) e ligar `TRIAGE_HARDWARE_RESOLUTION=auto` depois da conferência.
 3. **Jogos** (R4, R5) e **plataformas** (R6), com chaves próprias.
 4. **Central de ações no admin + e-mail diário só com o aviso** (ver "Notificação").
