@@ -96,6 +96,7 @@ Sem e-mail quando não houve nada.
 ## Etapas
 
 0. **igdbId** (ver "igdbId" abaixo): cadastro envia o id; preenchimento em lote pela capa no worker.
+   ✅ Código pronto em 2026-12-21; falta o push e rodar o alinhamento "todos".
 1. **Simulação das regras novas sobre os 115 de hoje** (sem mudar nada): tabela no admin/e-mail com
    "a IA faria X" para cada pacote. O Mateus confere por amostragem.
 2. **Hardware** (R1, R2, R3) e ligar `TRIAGE_HARDWARE_RESOLUTION=auto` depois da conferência.
@@ -159,6 +160,20 @@ no plano como **Etapa 0**:
   `image_id` por chamada (~340 chamadas, API do IGDB é gratuita; respeitar 4 req/s). Como `igdbId`
   é único, dois jogos que caírem no mesmo id **não** são gravados: viram lista de "possível
   duplicata" na central de ações.
+
+**Feito em 2026-12-21 (gamo-api `999f5e23` + `3122953c` + `8df053cd`, sem push):**
+- Correção da causa 2: web e app já enviavam o id da sugestão desde 2026-11-18 (`c2b14223`,
+  `917fe86`). O que faltava era o **cadastro por foto (IA)**, que traz a capa do IGDB mas não o id,
+  e os apps antigos. Agora `createGame` (`game.service.ts` › `igdbIdFromCover`) descobre o jogo dono
+  da capa e grava o id quando o nome bate e o id está livre. Vale para tudo, sem OTA.
+- Lote: o alinhamento do IGDB que já existia (admin → Jogos → IGDB, módulo `igdbAlignment`, roda no
+  worker) ganhou o **passo da capa** antes do slug e da busca: 1 consulta a `covers` por 500 jogos;
+  nome igual e sem conflito de ano/plataforma grava o id (método `cover`); id já usado por outro
+  jogo vai para a fila do admin como `igdb_id_taken` (possível duplicata); o resto segue para slug e
+  busca com o jogo da capa como candidato.
+- **Falta (Mateus):** depois do push e do deploy, rodar o alinhamento com o escopo **"todos"**
+  (só ~8 mil jogos tinham passado por ele). Sem IA paga; o IGDB é grátis. A capa resolve rápido; os
+  que sobram vão para a busca, 1 por jogo (~0,3 s cada), por isso pode levar horas, no worker.
 
 ## Decisões para o Mateus (texto original)
 
