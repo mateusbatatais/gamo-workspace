@@ -90,7 +90,9 @@ Sem e-mail quando não houve nada.
 ## Admin
 
 - Aba "Decididos pela IA" (últimos 30 dias) com **Reabrir** para aprovação e rejeição (volta para
-  pendente). Mesclagem não tem desfazer automático: fica na Auditoria (por isso R2 confirma antes).
+  pendente). Na central "Para conferir", junções que permitem reversão (`canUndo`) têm botão
+  **Desfazer**, com confirmação e link para o jogo recriado; edição e região do item não são
+  restauradas.
 - Cartão por pacote na fila de pendentes, com o motivo de quem travou.
 
 ## Etapas
@@ -110,7 +112,14 @@ Sem e-mail quando não houve nada.
    duplicata de texto; pendentes iguais "mesclaria o mais novo no mais antigo"), só simulação.
    R3 (`missing` em `hardwareAiTriage.catalog.ts`) e o botão "Reavaliar" do hardware: Copilot.
 2. **Hardware** (R1, R2, R3) e ligar `TRIAGE_HARDWARE_RESOLUTION=auto` depois da conferência.
-3. **Jogos** (R4, R5) e **plataformas** (R6), com chaves próprias.
+3. **Jogos** (R4, R5) e **plataformas** (R6), com chaves próprias. ✅ A parte automática de R4
+   para não licenciados e filmes foi implementada pelo Copilot (#354; commits admin `9fadf6a`,
+   API `9d10a593`; sem push).
+   R4 usa `TRIAGE_GAME_KIND_RESOLUTION=auto`; hardware ainda simula, e `report`/`off` preservam
+   seus modos. R5 e R6 continuam pendentes. Não ligar a variável de ambiente até conferência.
+   **R4 — parte do Copilot (#354):** piratas/multijogos são aprovados apenas para a
+   coleção de quem cadastrou (`personalOnly`); filmes são aprovados com `(UMD Movie)` no PSP ou
+   `(Filme)` nas outras plataformas, sem duplicar o sufixo. Hardware permanece em simulação.
 4. ✅ **Central de ações no admin + e-mail diário só com o aviso** (ver "Notificação"; implementação
    entregue nesta tarefa). Commits: API central/migration `1371d230`, admin `9dfc50a` e API do
    aviso diário `8452d5da`.
@@ -129,10 +138,8 @@ novos) fica dentro do teto diário de R$ 5 que já existe na API.
 
 - **D1 Multijogos/pirata/hack:** aprovar **só para a coleção do usuário** (não entra no catálogo
   público de busca/vitrine) e avisar o Mateus para conferir.
-  → Implementação: estado novo de visibilidade do jogo (ex.: `Game.catalogVisibility =
-  OWNER_ONLY`) — aparece na coleção de quem cadastrou, fora da busca, do catálogo, do sitemap e de
-  sugestões; o Mateus pode promover para público no admin. Conferir no código onde `approved: true`
-  é usado como "público" antes de escolher o campo.
+  → R4 usa `approved: false, personalOnly: true` pelo fluxo owner-only existente: aparece na coleção
+  de quem cadastrou, sem aprovação pública; a decisão entra na central para conferência.
 - **D2 Hardware sem foto:** a IA **sugere a foto** (busca de imagem com fonte) e aprova; o Mateus
   só confere se ficou muito errado (item na central de ações, ver abaixo).
 - **D3 Filme em UMD:** aprovar, com a capa sugerida pela IA e o nome terminando em
@@ -152,9 +159,10 @@ novos) fica dentro do teto diário de R$ 5 que já existe na API.
 Nada de vários e-mails. Admin ganha uma **central de ações** (ex.: Catálogo → "Para conferir"):
 lista única do que a IA fez e pede um olho (multijogos aprovados só para o dono, fotos sugeridas,
 trocas jogo → acessório, simulações) e do que ficou para decidir. Cada linha mostra o que foi feito,
-por quê e o link do item. Na Etapa 4, as ações são somente **Ok** / **Ok nos marcados**; desfazer ou
-reabrir fica fora desta etapa. O e-mail diário só diz quantos itens novos há lá e leva o link — e só
-sai se houver novidade. O e-mail por rodada foi removido; a triagem continua rodando a cada 15 min.
+por quê e o link do item. Além de **Ok** / **Ok nos marcados**, junções reversíveis podem ser
+desfeitas quando `canUndo` está ativo; o diálogo informa que edição e região não voltam. O e-mail
+diário só diz quantos itens novos há lá e leva o link — e só sai se houver novidade. O e-mail por
+rodada foi removido; a triagem continua rodando a cada 15 min.
 
 ### igdbId (pergunta do Mateus: "capa do IGDB sem igdbId, quando acontece?")
 
