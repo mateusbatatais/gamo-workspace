@@ -95,11 +95,12 @@ Sem e-mail quando não houve nada.
 
 ## Etapas
 
+0. **igdbId** (ver "igdbId" abaixo): cadastro envia o id; preenchimento em lote pela capa no worker.
 1. **Simulação das regras novas sobre os 115 de hoje** (sem mudar nada): tabela no admin/e-mail com
    "a IA faria X" para cada pacote. O Mateus confere por amostragem.
 2. **Hardware** (R1, R2, R3) e ligar `TRIAGE_HARDWARE_RESOLUTION=auto` depois da conferência.
 3. **Jogos** (R4, R5) e **plataformas** (R6), com chaves próprias.
-4. **E-mail diário + aba "Decididos pela IA"**.
+4. **Central de ações no admin + e-mail diário só com o aviso** (ver "Notificação").
 5. Rodar uma vez sobre a fila atual (com o ok) e acompanhar uma semana.
 
 Estimativa: dos 115 de hoje, **cerca de 85 a 95** sairiam sozinhos; ficam os de dúvida real.
@@ -111,7 +112,55 @@ Cada item já passa pela IA hoje; as regras novas pedem no máximo **1 chamada a
 R$ 15** (busca do Google ligada), a confirmar rodando 10 itens antes. No dia a dia (~5 a 15 cadastros
 novos) fica dentro do teto diário de R$ 5 que já existe na API.
 
-## Decisões para o Mateus
+## Decisões do Mateus (2026-12-21) — valem sobre as D1–D6 abaixo
+
+- **D1 Multijogos/pirata/hack:** aprovar **só para a coleção do usuário** (não entra no catálogo
+  público de busca/vitrine) e avisar o Mateus para conferir.
+  → Implementação: estado novo de visibilidade do jogo (ex.: `Game.catalogVisibility =
+  OWNER_ONLY`) — aparece na coleção de quem cadastrou, fora da busca, do catálogo, do sitemap e de
+  sugestões; o Mateus pode promover para público no admin. Conferir no código onde `approved: true`
+  é usado como "público" antes de escolher o campo.
+- **D2 Hardware sem foto:** a IA **sugere a foto** (busca de imagem com fonte) e aprova; o Mateus
+  só confere se ficou muito errado (item na central de ações, ver abaixo).
+- **D3 Filme em UMD:** aprovar, com a capa sugerida pela IA e o nome terminando em
+  **"(UMD Movie)"** para ficar claro que não é jogo.
+- **D4 Hardware cadastrado como jogo (Everdrive etc.):** a IA leva para o lugar certo (acessório ou
+  console pendente) e o usuário recebe um aviso, sem opção de manter como jogo:
+  > "**Everdrive N64** é um acessório, não um jogo. Já cadastramos ele como acessório na sua
+  > coleção e a equipe vai revisar." · *Não concorda? Reportar um problema* (abre o modal de
+  > denúncia/report que já existe, com o item preenchido).
+  Como a IA pode errar, a troca entra na central de ações para o Mateus conferir.
+- **D5:** avisar o usuário quando a IA muda ou rejeita algo (mesmo padrão do D4).
+- **D6:** explicado ao Mateus em 2026-12-21; recomendação: ligar o automático do hardware depois de
+  uma rodada de simulação com as regras novas.
+
+### Notificação: uma central, um e-mail
+
+Nada de vários e-mails. Admin ganha uma **central de ações** (ex.: Catálogo → "Para conferir"):
+lista única do que a IA fez e pede um olho (multijogos aprovados só para o dono, fotos sugeridas,
+trocas jogo → acessório, simulações) e do que ficou para decidir. Cada linha: o que foi feito,
+por quê, link, botões **Ok** / **Desfazer** (ou **Reabrir**). O e-mail diário só diz quantos itens
+há lá e leva o link — e só sai se houver algo novo. O e-mail atual por rodada da triagem sai.
+
+### igdbId (pergunta do Mateus: "capa do IGDB sem igdbId, quando acontece?")
+
+Medido em 2026-12-21: de 228 mil jogos, **só 17 mil têm `igdbId`**; **167 mil têm capa do IGDB e
+nenhum id** (nem `externalId`). Duas causas:
+1. A coluna `igdbId` só existe desde 2026-10-26 (`2a518b3f`); as importações em massa anteriores
+   gravaram nome e capa, não o id.
+2. Cadastro feito pelo usuário a partir da sugestão do IGDB (web `CreateGameModal`, app
+   `CreateGameWizard`): o formulário aplica nome, descrição e capa, **mas não envia o id**. A
+   triagem descobre a origem pela capa (`igdbOrigin.ts` › `fetchIgdbGameByCoverImageId`).
+
+O `igdbId` é a forma mais segura de achar duplicata (dois jogos com o mesmo id = mesmo jogo). Entra
+no plano como **Etapa 0**:
+- cadastro (web/app/API) passa a enviar e gravar o `igdbId` quando vem da sugestão do IGDB;
+- preenchimento em lote pela capa, **no worker** (não na API): consulta `covers` do IGDB com até 500
+  `image_id` por chamada (~340 chamadas, API do IGDB é gratuita; respeitar 4 req/s). Como `igdbId`
+  é único, dois jogos que caírem no mesmo id **não** são gravados: viram lista de "possível
+  duplicata" na central de ações.
+
+## Decisões para o Mateus (texto original)
 
 - **D1 — Cartucho multijogos / pirata / hack** (~27 hoje): (a) aprovar como item próprio com a marca
   "Não licenciado" visível (recomendado: é item de coleção real, principalmente os nacionais),
