@@ -2,11 +2,43 @@
 
 Data: 2026-12-20. Executor: Claude (ou Antigravity/Copilot por etapa). Revisão: Claude.
 
-## Situação (2026-12-21)
+## Situação (2026-12-22)
 
-**ADIADO por decisão do Mateus: não fazer agora.** Nada foi implementado; o documento guarda o
-plano, o estudo de capacidade e as decisões em aberto para retomar sem refazer a pesquisa.
-Tarefa no admin: #346 (Caixa de entrada). Para retomar, ver "Como retomar" no fim.
+**RETOMADO em 2026-12-22.** Decisão 1: Meilisearch. Decisão 2: começar só pelo catálogo
+(Etapas -1 a 2); anúncios e pessoas depois. Execução pelo Antigravity com os prompts de
+`docs/planos/2026-12-22-prompt-346-meilisearch.md`, um por conversa; o Claude revisa antes do push.
+Nada implementado ainda. Tarefa no admin: #346.
+
+## Revisão de 2026-12-22 (muda partes do plano abaixo)
+
+Conferido no código do gamo-api em 2026-12-22:
+
+1. **Etapa -1 não foi feita**: `deploy/buildkitd.toml` e os workflows continuam com o builder de
+   5 GB parado segurando memória. Primeiro passo: parar o builder ao fim de cada deploy, dentro
+   da trava entre repos.
+2. **Sem `SearchOutbox`.** Há 19+ arquivos que escrevem em `Game` (admin, IGDB, triagem, mescla,
+   importação) e um `UPDATE` cru em `gamePopularity.service.ts`; uma fila preenchida "pelos
+   services" deixaria buracos. No lugar:
+   - jogos por **marca d'água em `Game.updatedAt`** (o único dos modelos do índice que tem
+     `updatedAt`), lote a cada 60 s no import-worker pela fila `workerTasks`;
+   - `GameAlias` não tem `updatedAt`: quem cria/apaga alias (`gameAlias.service.ts`,
+     `gameMerge.ts`, `gameTriageUndo.ts`) toca o `updatedAt` do jogo; o `UPDATE` cru da
+     popularidade passa a gravar `"updatedAt" = now()`;
+   - hardware (333 variações + 2.293 acessórios): reindexação completa a cada 15 min;
+   - apagados/mesclados: reindexação completa diária às 04:30 em índice novo + troca de índices.
+3. **O Meilisearch devolve só IDs**; a API carrega as linhas do Postgres com os mesmos filtros de
+   hoje e mantém a ordem. Item desaprovado/apagado que ainda está no índice some sozinho, a
+   resposta de `/search` fica idêntica e o índice não precisa de imagem nem de dado exibido.
+4. **Disjuntor** além do tempo limite de 300 ms: 5 falhas seguidas → 30 s direto no Postgres.
+5. **`kit.service.ts` fica no Postgres**: ele pega o 1º resultado de `searchGlobal` sozinho para
+   montar kit; tolerância a erro de digitação ali escolheria item errado sem ninguém ver.
+6. **Etapa 0 e LGPD**: só grava falta quando jogos, consoles e acessórios voltam vazios; descarta
+   texto com cara de e-mail, telefone ou CPF (gente busca pessoas); nada de usuário/IP.
+7. **Typo em números desligado** (se a versão escolhida permitir), para "FIFA 98" não achar
+   "FIFA 99". `description` fora do índice (ruído e tamanho).
+8. Etapa 1 dividida em **1a** (container, índice, sincronização, medição no staging; a busca
+   ainda não usa) e **1b** (searchGlobal usa o Meilisearch com `SEARCH_ENGINE`, placar antes ×
+   depois). A busca do catálogo (`game.repository.ts › listGames`) fica para depois da 1b.
 
 ## O que muda para quem usa (explicação curta, para retomar a conversa)
 
