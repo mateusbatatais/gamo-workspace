@@ -20,7 +20,7 @@ módulos). Serviço `search` no ar em `/opt/gamo` (backups `*.bak-20261222-*-mei
 `api.env` e compose); `MEILI_MASTER_KEY` no `.env` (só `search` e `import-worker`), `MEILI_URL` e
 `MEILI_SEARCH_KEY` no `api.env` (a API ainda não usa: `SEARCH_ENGINE` não definido = postgres).
 Reindex: 228.377 jogos + 2.606 hardware; incremental rodando a cada minuto; Meilisearch ~210 MB,
-4,7 GB livres, swap estável. **Etapa 1b concluída e medida no staging (2026-12-22, sem push):**
+4,7 GB livres, swap estável. **Etapa 1b EM PRODUÇÃO desde 2026-12-22 ~23h UTC** (código no deploy `91624ca2`; `SEARCH_ENGINE=meili` no `api.env`, backup `api.env.bak-*-meili-on`, API trocada sem queda; desligar: `SEARCH_ENGINE=postgres` + `bash swap.sh api`). Medida no staging antes:
 motor central `searchCatalogIds`, integração no `searchGlobal`, `kit.service` mantido no Postgres,
 contador `SearchUsage` nas 10 rotas + aba "Uso" no admin; placar 60/60 subiu de **25/60 → 41/60
 no Top 1** e **30/60 → 45/60 no Top 5** (latência média **171 ms → 51 ms**); `search` do staging
