@@ -168,6 +168,67 @@ G. Fechamento
 
 ---
 
+## Prompt 2b — Web: correções depois da revisão (suíte completa)
+
+Revisão do Claude (2026-12-22): tsc ok; suíte completa do Vitest com 23 falhas em 14 arquivos,
+todas da etapa 2. Causas: UserAvatar puxa o StoryViewer inteiro pelo contexto (6 arquivos nem
+carregam e o visualizador entra no bundle de todas as páginas); testes sem QueryClient/Auth/intl;
+useStories passou a usar useAuth. Ajustes extras: Avatar sem matchMedia por instância; TopicCard
+com botão dentro de botão.
+
+```
+Monorepo Gamo. Leia AGENTS.md da raiz e gamo-web/AGENTS.md, e
+docs/planos/2026-12-22-prompt-avatar-stories-online.md. Responda e comente em português; código
+em inglês. Nunca use `any`. Nunca pule hooks do git. Commit seletivo (git add <arquivo>). Não
+faça push. Contexto: a etapa 2 da #359 (commits e7dc75d8 e 5454efdb no gamo-web) passou no
+tsc, mas a suíte COMPLETA do Vitest tem 23 testes falhando em 14 arquivos, todos causados por
+ela. Não mexa no gamo-app (outra conversa está nele).
+
+1. Visualizador carregado só quando abre (causa de 6 arquivos que nem carregam: "Cannot find
+   module .../next-intl/.../next/navigation" em ChatComposer, GroupAddMemberDialog,
+   SuggestedUsersSection, CommentInput, OnboardingSocialStep e ReferralInvite).
+   Hoje UserAvatar → contexts/StoryViewerContext.tsx → StoryViewer → Link de @/i18n/navigation,
+   então TODO componente com avatar puxa o visualizador inteiro (também pesa no bundle de
+   todas as páginas). Separe:
+   - um arquivo leve só com o contexto, o tipo e o hook useStoryViewer (sem importar
+     StoryViewer), que é o que o UserAvatar importa;
+   - o StoryViewerProvider monta o StoryViewer com next/dynamic (ssr: false), só quando
+     `viewer` não é null.
+   Comportamento igual ao de hoje (StoriesTray e avatares soltos usam o mesmo provider).
+
+2. Testes que montam avatar sem providers:
+   ChatWindow.test.tsx, ChatWindow.groups.test.tsx, GroupInfoPanel.test.tsx,
+   ReputationSection.test.tsx ("No QueryClient set"), ActivityRankingSection.test.tsx,
+   WeeklyRankingStatus.test.tsx ("useAuth must be used within AuthProvider"),
+   LandingFeaturedPost.test.tsx (sem NextIntlClientProvider).
+   Nos testes que não são sobre o avatar, faça o mesmo que já fez nos 14 da etapa 2 (mock de
+   UserAvatar desenhando o Avatar simples). Não mude o componente de produção para "passar no
+   teste". Em ChatWindow.groups.test.tsx confira por que "bom dia" sumiu antes de mockar: se
+   for só o avatar quebrando a renderização, o mock resolve.
+
+3. hooks/useStories.test.tsx: o hook agora usa useAuth (atualização do cache do aro).
+   Envolva com AuthProvider mockado no teste e mantenha as asserções de hoje; acrescente uma
+   asserção de que ver um story atualiza ["stories","active",id].
+
+4. Ajustes da revisão:
+   a. components/atoms/Avatar/Avatar.tsx: tirar o usePrefersReducedMotion de dentro do Avatar
+      (cada avatar do site registra um matchMedia; no feed são centenas). Resolva a animação
+      só no CSS (variante motion-safe: do Tailwind ou @media (prefers-reduced-motion) na
+      classe story-ring-spin) e veja se o Avatar ainda precisa de "use client". Os testes de
+      reduced motion passam a conferir a classe, não o hook.
+   b. components/molecules/TopicCard/TopicCard.tsx: o card inteiro é <button> e o avatar com
+      story vira outro <button> dentro dele (HTML inválido, aviso do React). Passe
+      showStoryRing={false} nesse card (é o caminho mais simples) ou reorganize o clique.
+
+5. Fechamento: rode a suíte COMPLETA do Vitest (não só os arquivos alterados) e o tsc
+   --noEmit. Se sobrar alguma falha, rode o mesmo teste no commit 28b0a9c2 (antes da #359)
+   para provar se é anterior; só pode sobrar o que já falhava antes, e me diga quais.
+   Commit no gamo-web: "fix(avatar): visualizador sob demanda e testes da suíte (#359)".
+   Sem push.
+```
+
+---
+
 ## Prompt 3 — App: o mesmo no UserAvatar
 
 ```
