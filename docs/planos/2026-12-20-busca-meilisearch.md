@@ -7,7 +7,7 @@ Data: 2026-12-20. Executor: Claude (ou Antigravity/Copilot por etapa). Revisão:
 **RETOMADO em 2026-12-22.** Decisão 1: Meilisearch. Decisão 2: começar só pelo catálogo
 (Etapas -1 a 2); anúncios e pessoas depois. Execução pelo Antigravity com os prompts de
 `docs/planos/2026-12-22-prompt-346-meilisearch.md`, um por conversa; o Claude revisa antes do push.
-Nada implementado ainda além da parada do builder na Etapa -1 (feita em 2026-12-22, aguardando push e deploy do Mateus). Tarefa no admin: #346.
+Nada implementado ainda além da parada do builder na Etapa -1 e da medição de buscas sem resultado + placar base na Etapa 0 (ambas feitas em 2026-12-22, aguardando revisão/push do Mateus). Tarefa no admin: #346.
 
 ## Revisão de 2026-12-22 (muda partes do plano abaixo)
 
@@ -131,6 +131,43 @@ e a indexação do Meilisearch seja limitada (1 núcleo, ~256 MB, reindexação 
 2. Admin → Catálogo: aba "Buscas sem resultado" (top 100), para alimentar sinônimos e o teste.
 3. Lista de ~60 buscas reais de referência (`gamo-api/src/modules/search/__fixtures__/queries.ts`)
    com o resultado esperado. Vira o placar: Postgres hoje × Meilisearch depois.
+
+**Andamento (2026-12-22):**
+- Implementado (sem push):
+  - `gamo-api`: tabela `SearchMiss` + migration `20261222143000_search_miss` (fora da lista
+    `catalog` de `deploy/staging/seed-staging.sql`), `searchMiss.service.ts` (fila em memória
+    com teto de 2.000 chaves, descarte LGPD de `@` e 8+ dígitos com ou sem pontuação antes de
+    normalizar, corte em 60 chars, mínimo 3 chars, upsert em lote a cada 60 s via
+    `scheduleInterval`, faxina diária de 90 dias), integração em `searchGlobal` (só quando
+    `games`/`consoles`/`accessories` voltam vazios; `kit.service.ts` passa `{ recordMiss: false }`),
+    rota `GET /api/admin/search-misses?limit=100`, fixture de 60 buscas conferidas no banco de
+    staging e script `pnpm search:score`.
+  - `gamo-admin`: página `Busca do catálogo` (`/catalog-search`) com a aba `"Buscas sem resultado"`
+    (`SearchMissesTab.tsx`), entrada no menu Catálogo e no Ctrl+K, e teste Vitest.
+  - Revisões concluídas: `/lgpd-review` (sem bloqueadores; nota residual baixa para nome civil
+    sem `@`/dígitos) e `/test-coverage-review` (55 testes na API + 80/80 suites no admin).
+- Commits (sem push):
+  - `gamo-api`:
+    - `81af45e0` — `feat(busca): adicionar tabela SearchMiss e fila de buscas sem resultado (#346)`
+    - `ed322bff` — `feat(admin): rota GET /api/admin/search-misses (#346)`
+    - `109d4d06` — `test(busca): testes de SearchMiss, controller, searchGlobal e kit (#346)`
+    - `4fd8dccf` — `feat(busca): fixture de 60 buscas e script search:score (#346)`
+    - `1d34e348` — `docs(api): documentar rotina de buscas sem resultado no mapa (#346)`
+  - `gamo-admin`:
+    - `4f48831` — `feat(catalogo): aba Buscas sem resultado em Busca do catálogo (#346)`
+    - `3afc403` — `docs(admin): documentar aba Buscas sem resultado no mapa (#346)`
+- **Placar parcial no staging (2026-12-22, Postgres hoje, 25/60 executadas):**
+  - `exact`: **13/14 Top 1**, **14/14 Top 5** (`"Donkey Kong Country"` veio em 2º).
+  - `typo`: **0/11 Top 1**, **0/11 Top 5** (`zelda ocarian`, `chrono triger`, `residente evil 4`,
+    `god of war ragnrok`, `holow knight`, `metal ger solid`, `silente hill 2`,
+    `donkey kong contry`, `crash bandicot`, `castlevania sinfony`, `playstaton 5`).
+  - Na 26ª busca anônima (`"dualsok 4"`), o staging respondeu `HTTP 429` (`Retry-After: 86399`)
+    porque `SCRAPING_THRESHOLDS.itemsPerDay.anonymous = 500` (~25 buscas anônimas com
+    `DEFAULT_PER_PAGE = 20`) em `RATE_LIMIT_MODE=enforce`. `scripts/search-score.ts` foi ajustado
+    para nunca dormir mais de 60 s num 429 e interromper com instrução clara.
+  - **Pendente:** rodar `SEARCH_SCORE_TOKEN=<jwt> pnpm search:score` no `gamo-api` (com token
+    autenticado, teto de 20.000 itens/dia ou isento para ADMIN/SUPER_ADMIN) para registrar aqui o
+    placar completo **60/60** antes da Etapa 1b.
 
 ### Etapa 1 — Container e índice do catálogo (média)
 
