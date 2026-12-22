@@ -148,42 +148,80 @@ Commits pequenos, mensagem em português com "(#346)". Ao final: commits, mediç
 que o Mateus precisa fazer (variáveis no api.env de produção, subir o serviço).
 ```
 
+
 ---
 
-## Prompt 4 — Etapa 1b: a busca usa o Meilisearch, com volta para o Postgres
+## Escopo ampliado (decisão do Mateus, 2026-12-22)
 
-Só depois da Etapa 1a medida e revisada.
+"Onde tiver busca no site, usar o Meilisearch", começando pelas mais usadas: barra do topo,
+marketplace e os autocompletes de jogo/console/acessório. Mapa completo das buscas (web e app)
+levantado em 2026-12-22 e resumido no plano, seção "Mapa das buscas".
+
+Ideia central: o Meilisearch **traduz texto em IDs do catálogo** (jogos, variações de console,
+acessórios). Quem busca coisa ligada ao catálogo (marketplace, coleção de um perfil, "meus itens")
+filtra no Postgres por esses IDs. Assim não precisamos indexar anúncio nem coleção (nada de dado
+pessoal no índice, nada desatualizado) e todas as buscas ganham erro de digitação, ordem das
+palavras, nomes alternativos e sinônimos de uma vez.
+
+Ordem: Prompt 4 (motor central + barra do topo + contador de uso) → 5 (catálogo e autocompletes)
+→ 6 (marketplace e coleções) → 7 (sinônimos) → 8 (pessoas). Fica no Postgres, de propósito:
+grupos, listas, fórum/comentários, eventos, troféus, "meus anúncios", crews (pouco volume, texto
+livre que não é catálogo).
+
+---
+
+## Prompt 4 — Etapa 1b: motor central + barra do topo + contador de uso
+
+Só depois da Etapa 1a em produção (serviço `search` no ar e reindex feito).
 
 ```
 Monorepo Gamo. Leia AGENTS.md da raiz, gamo-api/AGENTS.md e o plano
-docs/planos/2026-12-20-busca-meilisearch.md inteiro (Etapa 1a feita; "Revisão de 2026-12-22").
-Português nos comentários/docs, inglês no código. Nunca use `any`. Nunca pule hooks do git.
-Commit seletivo. Não faça push.
+docs/planos/2026-12-20-busca-meilisearch.md inteiro (Etapa 1a feita; "Revisão de 2026-12-22" e
+"Mapa das buscas"). Português nos comentários/docs, inglês no código. Nunca use `any`. Nunca pule
+hooks do git. Commit seletivo. Não faça push.
 
-Tarefa: Etapa 1b da #346 — searchGlobal (src/modules/search/search.service.ts) passa a buscar
-jogos, consoles e acessórios no Meilisearch. Pessoas e anúncios continuam no Postgres.
+Tarefa: Etapa 1b da #346. Esta etapa cria o motor que as próximas vão reaproveitar.
 
-1. Interruptor SEARCH_ENGINE=meili|postgres (padrão postgres). Com meili:
-   - o Meilisearch devolve só IDs na ordem de relevância; a API carrega as linhas do Postgres com
-     `id in [...]` + os MESMOS filtros de hoje (approved, console aprovado…) e mantém a ordem do
-     Meilisearch. Assim item apagado/desaprovado que ainda está no índice some sozinho e a
-     resposta de /search fica IDÊNTICA (mesmos campos, mesmos 5 por grupo);
-   - tempo limite de 300 ms por consulta (AbortSignal); erro ou demora → a parte daquele grupo cai
-     no código Postgres de hoje (extraia o código atual para funções, sem mudar o comportamento);
-   - disjuntor: 5 falhas seguidas → pular o Meilisearch por 30 s (não pagar 300 ms em toda busca
-     com ele fora). Logar uma linha por abertura do disjuntor, não por busca;
-   - busca "recente" (query < 2) continua no Postgres.
-2. kit.service.ts (escolhe automaticamente o 1º resultado para montar kit) continua no Postgres:
-   tolerância a erro de digitação ali pode escolher o item errado sem ninguém ver.
-3. Testes Vitest: com Meili (ordem preservada, item desaprovado filtrado), Meili fora, Meili lento
-   (> 300 ms), disjuntor abre e fecha, SEARCH_ENGINE=postgres igual a hoje, kit sem Meili.
-4. Placar: rode `pnpm search:score` no staging com SEARCH_ENGINE=postgres e =meili e anote os
-   dois no plano (linha de base de 2026-12-22: Top 1 26/60, Top 5 30/60). Use SEARCH_SCORE_TOKEN
-   de uma conta de teste (teste1@staging.gamo.games; login feito NA VPS com a senha de
-   /opt/gamo/staging/.env, sem imprimir a senha nem o token) — anônimo leva 429 na ~25ª busca. Meili tem de ganhar no top 5 sem perder buscas que hoje acertam; liste as que
-   pioraram.
-5. Rode /test-coverage-review. Docs: plano (Etapa 1b, placar), gamo_api_map.md, README do deploy
-   (como desligar: SEARCH_ENGINE=postgres + restart da api).
+1. Motor central em src/modules/searchIndex/searchIndex.query.ts:
+   `searchCatalogIds(kind: "games" | "consoleVariants" | "accessories", query, { limit })`
+   → `{ ids: number[] (ordem de relevância) } | null`. null = "use o Postgres".
+   - usa o cliente de busca (MEILI_SEARCH_KEY, createMeiliSearchClient);
+   - interruptor SEARCH_ENGINE=meili|postgres (padrão postgres) → postgres devolve null;
+   - tempo limite de 300 ms (AbortSignal); erro ou demora → null;
+   - disjuntor: 5 falhas seguidas → null direto por 30 s; uma linha de log ao abrir, não por busca;
+   - query < 2 caracteres → null.
+   Toda busca futura passa por aqui; nenhuma outra parte do código fala com o Meilisearch.
+2. searchGlobal (GET /api/search, barra do topo do site e do app): jogos, consoles e acessórios
+   pedem IDs ao motor (limit 50) e carregam as linhas do Postgres com `id in [...]` + os MESMOS
+   filtros de hoje (approved, console aprovado…), mantendo a ordem do Meilisearch. Sem resposta
+   do motor → código Postgres de hoje (extraia para funções, sem mudar o comportamento). A
+   resposta de /search fica IDÊNTICA (mesmos campos, mesmos 5 por grupo). Pessoas continuam no
+   Postgres (Etapa 8). A parte "marketplace" do /search: em vez do `contains` na frase inteira,
+   usar os IDs de jogos/variações/acessórios do motor (gameId/variantId/accessoryId in [...]),
+   com o código de hoje como volta.
+3. kit.service.ts continua no Postgres (escolhe o 1º resultado sozinho; erro de digitação ali
+   escolheria item errado sem ninguém ver).
+4. SearchMiss passa a registrar também quando o Meilisearch respondeu vazio (comportamento igual).
+5. Contador de uso, para saber quais buscas são mais usadas: tabela
+   `SearchUsage { day DateTime @db.Date, surface String, count Int, @@id([day, surface]) }` +
+   migration, mesma fila em memória + upsert a cada 60 s do SearchMiss (sem usuário, sem IP, sem
+   o texto buscado). `surface` = rota: search, games, consoles, accessories, games-suggest, market,
+   profile-collection, mine, user-search, collectors (contar só quando o parâmetro de busca vem
+   preenchido). Registrar já em TODAS essas rotas nesta etapa. Admin: na página "Busca do
+   catálogo", aba "Uso" com uma tabela dos últimos 30 dias por surface.
+6. Testes Vitest: motor (meili ok, fora, lento > 300 ms, disjuntor abre/fecha, postgres),
+   searchGlobal com Meili (ordem preservada, item desaprovado filtrado) e sem Meili (igual a
+   hoje), kit sem Meili, contador.
+7. Staging: suba de novo o `search` do staging (pode ficar ligado até o fim da Etapa 6; anote no
+   plano), configure MEILI_URL/MEILI_SEARCH_KEY/SEARCH_ENGINE=meili no api-staging, publique com
+   `./staging.sh api` e rode o placar `pnpm search:score` com SEARCH_ENGINE=postgres e =meili.
+   Linha de base de 2026-12-22: Top 1 26/60, Top 5 30/60. Use SEARCH_SCORE_TOKEN de uma conta de
+   teste (teste1@staging.gamo.games; login feito NA VPS com a senha de /opt/gamo/staging/.env,
+   sem imprimir a senha nem o token) — anônimo leva 429 na ~25ª busca. Meili tem de ganhar no
+   top 5 sem perder buscas que hoje acertam; liste as que pioraram.
+8. Rode /test-coverage-review. Docs: plano (Etapa 1b, placar), gamo_api_map.md,
+   gamo_admin_map.md, README do deploy (ligar: MEILI_SEARCH_KEY + SEARCH_ENGINE=meili no api.env
+   e recriar a api; desligar: SEARCH_ENGINE=postgres).
 
 Commits pequenos, mensagem em português com "(#346)". Ao final: commits, placar antes/depois e o
 que o Mateus precisa fazer para ligar em produção.
@@ -191,7 +229,87 @@ que o Mateus precisa fazer para ligar em produção.
 
 ---
 
-## Prompt 5 — Etapa 2: sinônimos
+## Prompt 5 — Etapa 1c: páginas de catálogo e todos os autocompletes
+
+```
+Monorepo Gamo. Leia AGENTS.md da raiz, gamo-api/AGENTS.md, gamo-app/AGENTS.md e o plano
+docs/planos/2026-12-20-busca-meilisearch.md inteiro ("Mapa das buscas", seções 2 a 5). Português
+nos comentários/docs, inglês no código. Nunca use `any`. Nunca pule hooks do git. Commit
+seletivo. Não faça push.
+
+Tarefa: Etapa 1c da #346 — as rotas de catálogo com texto usam o motor
+`searchCatalogIds` (searchIndex.query.ts) da Etapa 1b. Elas atendem a página de catálogo e
+TODOS os autocompletes de jogo/console/acessório do site e do app (adicionar à coleção, kits,
+listas, checklists, importações, onboarding, filtro de console do marketplace).
+
+1. GET /api/games?search= (game.service.ts getGames / game.repository.ts listGamesWithCount),
+   GET /api/consoles?search= (console.repository.ts listConsoleVariants/count) e
+   GET /api/accessories?search= (accessory.repository.ts listAccessories/count):
+   - com o motor respondendo: pedir até 1.000 IDs; o WHERE vira `id in [ids]` + TODOS os outros
+     filtros de hoje (plataforma, gênero, aprovado…); total = count do Postgres com o mesmo WHERE;
+   - ordenação: sort=relevance (ou sem sort, quando há texto) usa a ordem do Meilisearch e
+     substitui o "pool de 500 + calculateRelevance" em memória; os outros sorts (nome, data,
+     popular) continuam iguais, só que dentro dos IDs encontrados;
+   - paginação depois de filtrar, como hoje;
+   - motor devolveu null → código de hoje, sem mudança.
+2. GET /api/games/suggest (checagem de duplicado ao cadastrar jogo, hoje com pg_trgm): usar o
+   motor primeiro; null → código de hoje.
+3. gamo-app: os autocompletes que pedem à API a cada tecla (app/add-item/game.tsx,
+   app/lists/editor.tsx, components/collectionSet/AddCollectionSetItemsModal.tsx, via
+   hooks/useCatalogSearch.ts) passam a esperar 300 ms (debounce no hook, igual ao web). Sem
+   arquivo de teste dentro de gamo-app/app/.
+4. Testes Vitest na API: para cada rota, com motor (ordem preservada no sort relevance, filtros
+   de plataforma aplicados sobre os IDs, total certo, paginação) e sem motor (igual a hoje).
+   Teste do debounce no app (Jest).
+5. Staging: `./staging.sh api` e conferir à mão no site do staging (catálogo de jogos com
+   "zelda ocarian", "slim playstation 2" no catálogo de consoles, autocomplete de adicionar jogo)
+   e anotar no plano. Placar `pnpm search:score` de novo.
+6. Rode /test-coverage-review. Docs: plano (Etapa 1c), gamo_api_map.md, mapa do app.
+
+Commits pequenos, mensagem em português com "(#346)". Ao final: commits, o que conferiu no
+staging e as ações do Mateus (o app precisa de OTA para o debounce).
+```
+
+---
+
+## Prompt 6 — Etapa 1d: marketplace, coleções dos perfis e "meus itens"
+
+```
+Monorepo Gamo. Leia AGENTS.md da raiz, gamo-api/AGENTS.md e o plano
+docs/planos/2026-12-20-busca-meilisearch.md inteiro ("Mapa das buscas", seções 6 a 8).
+Português nos comentários/docs, inglês no código. Nunca use `any`. Nunca pule hooks do git.
+Commit seletivo. Não faça push.
+
+Tarefa: Etapa 1d da #346 — busca do marketplace e das coleções usa os IDs do catálogo vindos do
+motor `searchCatalogIds`. NÃO indexar anúncio nem coleção no Meilisearch (dado de usuário).
+
+1. GET /api/market?search= (market.repository.ts listMarketItems): em fetchUserGames,
+   fetchUserConsoles, fetchUserAccessories e nos counts correspondentes, trocar a condição de
+   palavras por `gameId in [ids]` / `variantId in [ids] OR consoleId in [...]` /
+   `accessoryId in [ids]` (até 1.000 IDs por tipo, 3 consultas ao motor em paralelo).
+   Kits (fetchKits) e serviços (fetchServiceListings) têm texto próprio (nome, título,
+   descrição): continuam no Postgres. Ordenação com texto: manter as ordens de hoje (o
+   marketplace não tem "relevância"; se tiver, usar a posição do item do catálogo nos IDs).
+   Motor null → código de hoje.
+2. Coleção de um perfil, GET /api/public/profile/:slug/{games,consoles,accessories}?search= e o
+   resumo de plataformas (publicProfile.repository.ts / publicProfile.service.ts): mesma troca
+   por IDs. Hoje jogos usam a frase inteira e não usam nomes alternativos; passa a ter os dois.
+3. "Meus itens" para kits, GET /api/user-{games,consoles,accessories}/mine?search=
+   (findMyReusable* nos repositórios userGame/userConsole/userAccessory): mesma troca.
+4. Testes Vitest: cada rota com motor (filtra pelos IDs, mantém os outros filtros, contagem certa,
+   kits/serviços sem mudança) e sem motor (igual a hoje).
+5. Staging: `./staging.sh api`, conferir à mão o marketplace do staging com erro de digitação e
+   palavras fora de ordem, e a busca dentro de um perfil de teste. Anotar no plano.
+6. Rode /test-coverage-review e /lgpd-review (confirmar que nenhum dado de usuário foi para o
+   índice). Docs: plano (Etapa 1d), gamo_api_map.md.
+
+Commits pequenos, mensagem em português com "(#346)". Ao final: commits, o que conferiu no
+staging e ações do Mateus.
+```
+
+---
+
+## Prompt 7 — Etapa 2: sinônimos
 
 Depois de alguns dias de "Buscas sem resultado" em produção.
 
@@ -200,22 +318,58 @@ Monorepo Gamo. Leia AGENTS.md da raiz, gamo-api/AGENTS.md, gamo-admin/AGENTS.md 
 docs/planos/2026-12-20-busca-meilisearch.md inteiro (Etapa 2). Português nos comentários/docs,
 inglês no código. Nunca use `any`. Nunca pule hooks do git. Commit seletivo. Não faça push.
 
-Tarefa: Etapa 2 da #346 — sinônimos editáveis no admin.
+Tarefa: Etapa 2 da #346 — sinônimos editáveis no admin. Como todas as buscas passam pelo motor
+central, os sinônimos valem para todas de uma vez.
 
 1. gamo-api: model SearchSynonym { id, terms String[] (grupo equivalente), createdAt, updatedAt }
    + migration; CRUD admin com Auditoria; ao salvar, enfileirar tarefa no worker que manda TODOS
    os grupos para os índices games e hardware (updateSynonyms). Nada de chamada ao Meilisearch
-   dentro da requisição do admin.
+   dentro da requisição do admin. O reindex completo (games_tmp/hardware_tmp) também aplica os
+   sinônimos ao criar o índice novo.
 2. Lista inicial por migration de dados: ff = final fantasy; gta = grand theft auto;
    sa = san andreas; re = resident evil; mk = mortal kombat; mega drive = genesis;
    snes = super nintendo; ps1 = psx = playstation; números 2=ii … 10=x. Mais o que aparecer no
-   topo de admin → Catálogo → "Buscas sem resultado" (consulte em produção só leitura, ou peça ao
-   Mateus a lista).
-3. gamo-admin, Catálogo → aba "Sinônimos": lista, criar, editar, apagar. i18n do admin.
-4. Testes Vitest (CRUD, tarefa enfileirada, payload enviado). Placar `pnpm search:score` antes e
-   depois no staging, anotado no plano.
+   topo de admin → Busca do catálogo → "Buscas sem resultado" (consulte em produção só leitura,
+   ou peça ao Mateus a lista).
+3. gamo-admin, página "Busca do catálogo" → aba "Sinônimos": lista, criar, editar, apagar.
+4. Testes Vitest (CRUD, tarefa enfileirada, payload enviado, reindex aplica). Placar
+   `pnpm search:score` antes e depois no staging, anotado no plano.
 5. Docs: plano, gamo_api_map.md, gamo_admin_map.md; ficha no catálogo de funcionalidades
    (node tools/gamo-admin.mjs features ...) se a chave existir, senão a ficha pronta no resumo.
 
 Commits pequenos, mensagem em português com "(#346)". Ao final: commits, placar e ações do Mateus.
+```
+
+---
+
+## Prompt 8 — Etapa 3: pessoas (barra do topo, menções, colecionadores)
+
+Depois de ver na aba "Uso" quanto as buscas de pessoas pesam.
+
+```
+Monorepo Gamo. Leia AGENTS.md da raiz, gamo-api/AGENTS.md, a skill .claude/skills/lgpd-review e
+o plano docs/planos/2026-12-20-busca-meilisearch.md inteiro (Etapa 3 e "Mapa das buscas",
+seções 1, 9 e 10). Português nos comentários/docs, inglês no código. Nunca use `any`. Nunca pule
+hooks do git. Commit seletivo. Não faça push.
+
+Tarefa: Etapa 3 da #346 — índice `users` no Meilisearch para buscar pessoas.
+
+1. Documento só com o que já é público: id, slug, nickname. NADA de nome civil, e-mail,
+   telefone, cidade. Fora do índice: SUPER_ADMIN, conta excluída/anonimizada, banida, em
+   shadowban, e quem escondeu o perfil nas configurações de privacidade (confira os campos).
+   Sincronização igual à dos jogos (marca d'água em User.updatedAt, se existir; senão proponha
+   antes de fazer) + reindex diário; exclusão de conta, anonimização e banimento tiram do índice
+   NA HORA (tarefa no worker disparada pelo próprio fluxo).
+2. Motor: `searchUserIds(query, { limit })` no searchIndex.query.ts, mesmas regras (300 ms,
+   disjuntor, null = Postgres). A API carrega do Postgres com `id in [...]` + os filtros de hoje;
+   bloqueios continuam por quem busca (notIn dos bloqueados), aplicados no Postgres.
+3. Usar em: searchUsers (GET /api/user/search: menções, convites, grupos, privacidade),
+   parte "collectors" do searchGlobal e GET /api/user/collectors?search= (+ mapa).
+4. Testes Vitest: quem não pode aparecer não aparece (cada caso do item 1), bloqueado filtrado,
+   sem motor igual a hoje, exclusão de conta tira do índice.
+5. /lgpd-review obrigatório. Staging: conferir à mão e anotar no plano.
+6. Docs: plano (Etapa 3), gamo_api_map.md, README do deploy (índice novo, como reindexar).
+
+Commits pequenos, mensagem em português com "(#346)". Ao final: commits, resultado do
+/lgpd-review e ações do Mateus.
 ```

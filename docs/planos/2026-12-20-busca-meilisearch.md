@@ -4,12 +4,38 @@ Data: 2026-12-20. Executor: Claude (ou Antigravity/Copilot por etapa). Revisão:
 
 ## Situação (2026-12-22)
 
-**RETOMADO em 2026-12-22.** Decisão 1: Meilisearch. Decisão 2: começar só pelo catálogo
-(Etapas -1 a 2); anúncios e pessoas depois. Execução pelo Antigravity com os prompts de
-`docs/planos/2026-12-22-prompt-346-meilisearch.md`, um por conversa; o Claude revisa antes do push.
+**RETOMADO em 2026-12-22.** Decisão 1: Meilisearch. Decisão 2 (Mateus, 2026-12-22): **todas as
+buscas do site e do app**, começando pelas mais usadas — barra do topo, marketplace e
+autocompletes de jogo/console/acessório; pessoas por último. Desenho: o Meilisearch traduz texto
+em IDs do catálogo e cada busca filtra no Postgres por esses IDs (ver "Mapa das buscas").
+Execução pelo Antigravity com os prompts de `docs/planos/2026-12-22-prompt-346-meilisearch.md`
+(4 → 8), um por conversa; o Claude revisa antes do push.
 Etapas -1 e 0 **em produção** (2026-12-22; placar base 60/60 registrado na Etapa 0). Etapa 1a
-**concluída e medida no staging** (2026-12-22; aguardando revisão e push para produção; `search`
-do staging já parado). Tarefa no admin: #346.
+**revisada e aprovada** (2026-12-22, com as correções de heartbeat, marca d'água com id, atraso de
+commit, compose e staging sem worker); medida no staging: 229.065 jogos + 2.582 hardware em 57 s,
+pico de 209 MB no Meilisearch, swap sem mudança. Falta push e subir em produção. Tarefa: #346.
+
+## Mapa das buscas (levantado em 2026-12-22)
+
+Todas as buscas por texto do site e do app, agrupadas pela rota da API. "IDs" = passa a usar os
+IDs do catálogo vindos do Meilisearch (filtro no Postgres); "fica" = continua no Postgres.
+
+| # | Rota | Quem usa | Como busca hoje | Etapa |
+|---|---|---|---|---|
+| 1 | `GET /api/search?q=` (`searchGlobal`) | barra do topo (site e app), menções e grupos no app | jogos por palavra + alias; consoles, acessórios e anúncios pela frase inteira | 1b |
+| 2 | `GET /api/games?search=` (+ `/games/suggest`) | catálogo de jogos e ~15 autocompletes (adicionar à coleção, kits, listas, checklists, importações, onboarding, duplicado ao cadastrar) | palavra + alias; relevância em memória sobre 500 linhas | 1c |
+| 3 | `GET /api/consoles?search=` | catálogo, adicionar console, filtro de console do marketplace, importação, checklists | palavra por palavra | 1c |
+| 4 | `GET /api/accessories?search=` | catálogo, adicionar acessório, importação, checklists | palavra por palavra | 1c |
+| 5 | `GET /api/market?search=` | marketplace (site e app, busca salva) | palavra por palavra, sem alias | 1d (kits/serviços ficam) |
+| 6 | `GET /api/public/profile/:slug/{games,consoles,accessories}?search=` | busca dentro da coleção/vendas/desejos de um perfil | jogos pela frase inteira, sem alias | 1d |
+| 7 | `GET /api/user-*/mine?search=` | "meus itens" ao montar kit | frase inteira | 1d |
+| 8 | `GET /api/user/search`, `/collectors?search=` | menções, convites, grupos, privacidade, página de colecionadores | frase inteira em apelido/slug | 3 |
+| — | grupos, listas, fórum/comentários, eventos, troféus, "meus anúncios", crews, lojas | — | frase inteira | fica |
+
+Achados: o app pede à API a cada tecla em `add-item/game`, `lists/editor` e
+`AddCollectionSetItemsModal` (sem espera; vira 300 ms na 1c). Não há log de acesso nem
+`pg_stat_statements` em produção: para saber o uso real, a Etapa 1b cria o contador `SearchUsage`
+por rota (aba "Uso" no admin).
 
 ## Revisão de 2026-12-22 (muda partes do plano abaixo)
 
