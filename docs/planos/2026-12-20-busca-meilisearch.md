@@ -7,7 +7,7 @@ Data: 2026-12-20. Executor: Claude (ou Antigravity/Copilot por etapa). Revisão:
 **RETOMADO em 2026-12-22.** Decisão 1: Meilisearch. Decisão 2: começar só pelo catálogo
 (Etapas -1 a 2); anúncios e pessoas depois. Execução pelo Antigravity com os prompts de
 `docs/planos/2026-12-22-prompt-346-meilisearch.md`, um por conversa; o Claude revisa antes do push.
-Nada implementado ainda. Tarefa no admin: #346.
+Nada implementado ainda além da parada do builder na Etapa -1 (feita em 2026-12-22, aguardando push e deploy do Mateus). Tarefa no admin: #346.
 
 ## Revisão de 2026-12-22 (muda partes do plano abaixo)
 
@@ -98,6 +98,30 @@ e a indexação do Meilisearch seja limitada (1 núcleo, ~256 MB, reindexação 
    `deploy/buildkitd.toml`/criação do builder, e liberar a memória dele ao fim de cada deploy (o
    builder parado segura ~2 GB). Runbook: `gamo-api/deploy/README.md` › "Runner self-hosted".
 3. Conferir depois: `free -m` (swap em uso deve cair) e `docker stats --no-stream`.
+
+**Andamento (2026-12-22):**
+- Feito: adicionado o passo `Parar o builder` (`if: always()`, sucesso ou falha) ao fim de
+  `gamo-api/.github/workflows/deploy-vps.yml` e `gamo-web/.github/workflows/deploy-vps.yml`. Ele
+  usa `flock -n` em `/opt/gamo/.build.lock` para não parar o builder enquanto o outro repo
+  estiver buildando; se conseguir a trava, mantém o lock durante `docker buildx stop gamo-limited || true`.
+  O cache fica no volume do builder e o próximo build religa sozinho.
+- Documentado em `gamo-api/deploy/README.md` › "Runner self-hosted".
+- Commits (sem push):
+  - `gamo-api`: `10e27d52` (`ci(deploy): parar builder gamo-limited ao fim do job (#346)`) e
+    `0ff6fc78` (`docs(deploy): documentar parada do builder gamo-limited (#346)`)
+  - `gamo-web`: `28b0a9c2` (`ci(deploy): parar builder gamo-limited ao fim do job (#346)`)
+- Medição **antes** na VPS (2026-12-22 ~13:51 BRT, só leitura):
+  - `free -m`: `total 7935 MiB`, `used 4758 MiB`, `free 1392 MiB`, `shared 586 MiB`,
+    `buff/cache 2668 MiB`, **`available 3176 MiB`**; swap: `used 1085 MiB` / `2047 MiB`.
+  - `docker stats --no-stream`: `buildx_buildkit_gamo-limited0` em **`2.056 GiB / 5 GiB`**
+    (41,11%; leitura seguinte: `2.096 GiB`); demais principais: `postgres` 655 MiB, `web`
+    501,8 MiB, `api` 402,1 MiB, `import-worker` 242,9 MiB, `staging-api` 190,7 MiB, `world`
+    134,2 MiB, `staging-web` 93,7 MiB, `staging-world` 78,91 MiB, `caddy` 69,33 MiB, `dozzle`
+    12,7 MiB, `coturn` 11,32 MiB.
+- Pendente (para depois do próximo deploy do site): **medição do pico do build do site (Next.js)**
+  e **redução do teto de 5 GB** (`deploy/buildkitd.toml` e recriação do builder não foram
+  alterados agora). Também falta o push nos dois repos e conferir `free -m` e
+  `docker stats --no-stream` após o deploy.
 
 ### Etapa 0 — Medir antes de mexer (pequena, 1 sessão)
 
