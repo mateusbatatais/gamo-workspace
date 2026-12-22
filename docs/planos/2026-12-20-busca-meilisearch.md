@@ -13,7 +13,17 @@ Execução pelo Antigravity com os prompts de `docs/planos/2026-12-22-prompt-346
 Etapas -1 e 0 **em produção** (2026-12-22; placar base 60/60 registrado na Etapa 0). Etapa 1a
 **revisada e aprovada** (2026-12-22, com as correções de heartbeat, marca d'água com id, atraso de
 commit, compose e staging sem worker); medida no staging: 229.065 jogos + 2.582 hardware em 57 s,
-pico de 209 MB no Meilisearch, swap sem mudança. Falta push e subir em produção. Tarefa: #346.
+pico de 209 MB no Meilisearch, swap sem mudança.
+**Etapa 1a EM PRODUÇÃO (2026-12-22 ~18h):** gamo-api até `9c8c3cd3` (inclui `84e31158`: alias marca
+o jogo fora de transação, em melhor esforço, porque a transação quebrava testes de outros
+módulos). Serviço `search` no ar em `/opt/gamo` (backups `*.bak-20261222-*-meili` do `.env`,
+`api.env` e compose); `MEILI_MASTER_KEY` no `.env` (só `search` e `import-worker`), `MEILI_URL` e
+`MEILI_SEARCH_KEY` no `api.env` (a API ainda não usa: `SEARCH_ENGINE` não definido = postgres).
+Reindex: 228.377 jogos + 2.606 hardware; incremental rodando a cada minuto; Meilisearch ~210 MB,
+4,7 GB livres, swap estável. Teste direto no índice: "zelda ocarian", "holow knight", "crash
+bandicot" acham o jogo certo (1–21 ms). Limites vistos: "dualsok 4" (2 erros numa palavra de 7
+letras) fica para os sinônimos; no índice `hardware`, "slim playstation 2" traz acessórios na
+frente da variação — a busca deve filtrar por `kind`. Tarefa: #346.
 
 ## Mapa das buscas (levantado em 2026-12-22)
 
