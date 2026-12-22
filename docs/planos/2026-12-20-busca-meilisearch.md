@@ -20,7 +20,11 @@ módulos). Serviço `search` no ar em `/opt/gamo` (backups `*.bak-20261222-*-mei
 `api.env` e compose); `MEILI_MASTER_KEY` no `.env` (só `search` e `import-worker`), `MEILI_URL` e
 `MEILI_SEARCH_KEY` no `api.env` (a API ainda não usa: `SEARCH_ENGINE` não definido = postgres).
 Reindex: 228.377 jogos + 2.606 hardware; incremental rodando a cada minuto; Meilisearch ~210 MB,
-4,7 GB livres, swap estável. Teste direto no índice: "zelda ocarian", "holow knight", "crash
+4,7 GB livres, swap estável. **Etapa 1b concluída e medida no staging (2026-12-22, sem push):**
+motor central `searchCatalogIds`, integração no `searchGlobal`, `kit.service` mantido no Postgres,
+contador `SearchUsage` nas 10 rotas + aba "Uso" no admin; placar 60/60 subiu de **25/60 → 41/60
+no Top 1** e **30/60 → 45/60 no Top 5** (latência média **171 ms → 51 ms**); `search` do staging
+permanece ligado até o fim da Etapa 6. Teste direto no índice: "zelda ocarian", "holow knight", "crash
 bandicot" acham o jogo certo (1–21 ms). Limites vistos: "dualsok 4" (2 erros numa palavra de 7
 letras) fica para os sinônimos; no índice `hardware`, "slim playstation 2" traz acessórios na
 frente da variação — a busca deve filtrar por `kind`. Tarefa: #346.
@@ -317,6 +321,45 @@ builder parado entre deploys, o risco só existe durante um deploy.
   - `/indexes/{games,hardware}/stats` retornou `200` com `isIndexing: false` e contagem exata.
   - **Limpeza feita:** `docker compose stop search` no staging (`gamo-staging-search-1` parado) e arquivos temporários removidos da VPS.
   - **Conclusão de capacidade:** com 1 CPU / 512 MB e `MEILI_MAX_INDEXING_MEMORY=256Mb`, a indexação completa coube com ampla folga (**208,6 MiB / 512 MiB** no `search`, 0 MiB de swap adicional e 57 s no total). A VPS aguenta sem upgrade de plano.
+
+**Andamento da Etapa 1b (2026-12-22):**
+- Implementado e validado (sem push):
+  - **Motor central** (`gamo-api/src/modules/searchIndex/searchIndex.query.ts`): `searchCatalogIds(kind, query, { limit })` usando `createMeiliSearchClient()` (`MEILI_SEARCH_KEY`), interruptor `SEARCH_ENGINE=meili|postgres` (padrão `postgres`), query `< 2` chars → `null`, timeout de 300 ms via `AbortSignal` e disjuntor (5 falhas seguidas → 30 s direto no Postgres, 1 linha de log ao abrir).
+  - **`searchGlobal` (`GET /api/search`)**: jogos, consoles e acessórios consultam `searchCatalogIds` (`limit: 50`) em paralelo, carregam linhas no Postgres com `id IN [...]` e mesmos filtros (`approved: true`, `console: { approved: true }`), mantendo a ordem do Meilisearch e payload idêntico (5 por grupo). Marketplace usa `gameId` / `consoleVariantId` / `accessoryId IN [...]`. Fallback para o Postgres por grupo; `kit.service.ts` passa `{ recordMiss: false, useMeili: false }`; `SearchMiss` também registra quando o Meilisearch responde vazio.
+  - **Contador `SearchUsage`**: tabela + migration `20261222180000_search_usage` (`day DATE`, `surface`, `count`, sem usuário/IP/texto), fila em memória descarregada a cada 60 s via `scheduleInterval` (`startSearchUsageScheduler` em `app.ts`), ligada nas 10 superfícies (`search`, `games`, `games-suggest`, `consoles`, `accessories`, `market`, `profile-collection`, `mine`, `user-search`, `collectors`) apenas quando o parâmetro de busca vem preenchido. Rota admin `GET /api/admin/search-usage?days=30`.
+  - **`gamo-admin`**: aba **"Uso"** (`SearchUsageTab.tsx`, `?tab=usage`) na página "Busca do catálogo" (`/catalog-search`).
+  - **Validação**: suíte inteira do `gamo-api` passou antes de cada commit (`677/677` → `677/677` → `679/679` arquivos, `7.645` testes), `tsc --noEmit` e `eslint` limpos; `gamo-admin` `81/81` arquivos (`314` testes) e `tsc --noEmit` limpos. `/test-coverage-review`: **sem achados bloqueantes**.
+- Commits locais (sem push):
+  - `gamo-api`:
+    - `ea5aac44` — `feat(busca): motor central searchCatalogIds com timeout e disjuntor (#346)`
+    - `064c376f` — `feat(busca): integrar Meilisearch no searchGlobal mantendo kit no Postgres (#346)`
+    - `f75e5be9` — `feat(busca): contador SearchUsage em memória nas 10 rotas e endpoint admin (#346)`
+    - `ac5a1484` — `docs(busca): documentar Etapa 1b no README de deploy e mapa da API (#346)`
+  - `gamo-admin`:
+    - `ac8fc5f` — `feat(catalogo): aba Uso na página Busca do catálogo (#346)`
+    - `7e81c92` — `docs(admin): documentar aba Uso em Busca do catálogo (#346)`
+- **Placar 60/60 no staging (2026-12-22, `f75e5be9`, conta `teste1@staging.gamo.games`, `search` permanece LIGADO até o fim da Etapa 6):**
+
+  | Métrica | Postgres (`SEARCH_ENGINE=postgres`) | Meilisearch (`SEARCH_ENGINE=meili`) | Delta |
+  |---|---|---|---|
+  | **Top 1 geral** | 25/60 (41,7%) | **41/60 (68,3%)** | **+16** |
+  | **Top 5 geral** | 30/60 (50,0%) | **45/60 (75,0%)** | **+15** |
+  | **Latência média** | 171 ms | **51 ms** | **−120 ms (3,3× mais rápido)** |
+  | `exact` (T1 / T5) | 13/14 / 14/14 | **14/14 / 14/14** | +1 / 0 |
+  | `typo` (T1 / T5) | 0/12 / 0/12 | **8/12 / 10/12** | +8 / +10 |
+  | `abbreviation` (T1 / T5) | 2/10 / 4/10 | 2/10 / 2/10 | 0 / −2 |
+  | `roman` (T1 / T5) | 3/8 / 4/8 | 2/8 / 4/8 | −1 / 0 |
+  | `regional` (T1 / T5) | 4/6 / 5/6 | **5/6 / 5/6** | +1 / 0 |
+  | `wordOrder` (T1 / T5) | 0/5 / 0/5 | **5/5 / 5/5** | +5 / +5 |
+  | `accentPtEn` (T1 / T5) | 3/5 / 3/5 | **5/5 / 5/5** | +2 / +2 |
+  | Grupo `games` (T1 / T5) | 16/40 / 21/40 | **23/40 / 27/40** | +7 / +6 |
+  | Grupo `consoles` (T1 / T5) | 6/14 / 6/14 | **13/14 / 13/14** | +7 / +7 |
+  | Grupo `accessories` (T1 / T5) | 3/6 / 3/6 | **5/6 / 5/6** | +2 / +2 |
+
+  - **Melhoraram no Top 5 (19):** `zelda ocarian` (→T1), `chrono triger` (→T1), `residente evil 4` (→T1), `god of war ragnrok` (→T1), `holow knight` (→T1), `silente hill 2` (→T1), `donkey kong contry` (→T1), `crash bandicot` (→T2), `castlevania sinfony` (→T3), `playstaton 5` (→T1), `ps2 slim` (→T1), `gba sp` (→T1), `playstation 2 slim` (→T1), `slim playstation 2` (→T1), `switch oled` (→T1), `oled switch` (→T1), `memory card ps2` (→T1), `zelda breath of the wild switch` (→T1), `joy-con switch` (→T1). Subiram para Top 1 (2): `Donkey Kong Country` (T2→T1), `sekiro` (T2→T1).
+  - **Pioraram — saíram do Top 5 (4, todas `abbreviation/games`):** `gta sa` (T2→MISS), `gta vice city` (T1→MISS), `mk3` (T1→MISS), `sotn` (T2→MISS). **Caiu de Top 1 mantendo Top 5 (1):** `final fantasy 7` (T1→T3).
+  - **Causa confirmada no banco `gamo_staging`:** os 4 jogos têm `keywords = {}` e `0` aliases; `sotn` está no `slug` (`castlevania-sotn`, fora de `searchableAttributes` na Etapa 1a), enquanto `gta sa`, `gta vice city` e `mk3` só casavam no Postgres via `Game.description` (excluída do Meilisearch na Etapa 1a por ruído/tamanho). Todos são alvo direto da **Etapa 2 (Sinônimos)** (e avaliar incluir `slug` em `searchableAttributes` com typo desligado).
+  - Nota: `SearchUsage` no `gamo_staging` ficou com 0 linhas porque `api-staging` roda com `DISABLE_BACKGROUND_JOBS=true` (o flush de 60 s não dispara no staging).
 
 ### Etapa 2 — Sinônimos (pequena)
 
