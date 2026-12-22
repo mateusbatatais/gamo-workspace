@@ -7,8 +7,9 @@ Data: 2026-12-20. Executor: Claude (ou Antigravity/Copilot por etapa). Revisão:
 **RETOMADO em 2026-12-22.** Decisão 1: Meilisearch. Decisão 2: começar só pelo catálogo
 (Etapas -1 a 2); anúncios e pessoas depois. Execução pelo Antigravity com os prompts de
 `docs/planos/2026-12-22-prompt-346-meilisearch.md`, um por conversa; o Claude revisa antes do push.
-Etapas -1 e 0 **em produção** (2026-12-22; placar base 60/60 registrado na Etapa 0). Próxima:
-Etapa 1a (Meilisearch no staging). Tarefa no admin: #346.
+Etapas -1 e 0 **em produção** (2026-12-22; placar base 60/60 registrado na Etapa 0). Etapa 1a
+**implementada e commitada localmente** em `gamo-api` (sem push); falta publicar e medir no staging
+(Docker Desktop local desligado). Tarefa no admin: #346.
 
 ## Revisão de 2026-12-22 (muda partes do plano abaixo)
 
@@ -212,6 +213,40 @@ builder parado entre deploys, o risco só existe durante um deploy.
    cair ou demorar, voltam para o Postgres de hoje (o site nunca fica sem busca). Interruptor
    `SEARCH_ENGINE=meili|postgres` no env para desligar na hora.
 5. Site e app **não mudam** nesta etapa: a resposta de `/search` continua igual.
+
+**Andamento da Etapa 1a (2026-12-22):**
+- Implementado e validado em `gamo-api` (sem push; busca `/search` **ainda NÃO** usa o Meilisearch):
+  - Dependência `meilisearch@0.64.2`; tabela `SearchSyncState` + índice `Game(updatedAt, id)` na
+    migration `20261222160000_search_sync_state` (fora da lista `catalog` de `seed-staging.sql`).
+  - `deploy/docker-compose.yml` e `deploy/staging/docker-compose.yml`: serviço `search` com
+    `getmeili/meilisearch:v1.60.2` (suporta `typoTolerance.disableOnNumbers: true`), sem porta
+    publicada, `MEILI_ENV=production`, `MEILI_NO_ANALYTICS=true`, `MEILI_MAX_INDEXING_THREADS=1`,
+    `MEILI_MAX_INDEXING_MEMORY=256Mb`, `cpus: "1.0"`, `mem_limit: 512m`, healthcheck em `/health`.
+    Staging usa alias `search-staging`, volume `meili_staging_data` e perfil `worker` opcional para
+    `import-worker-staging`. `make-env.sh` remove prefixo `MEILI` para não copiar chave de produção.
+  - Módulo `src/modules/searchIndex/` (`client`, `documents`, `sync`, `cron`):
+    - índice `games` (sem `description`, `disableOnAttributes: ["slug"]`,
+      `disableOnNumbers: true`, ranking com `isPopular:desc` no fim);
+    - índice `hardware` (`cv-<id>` e `acc-<id>`, `disableOnAttributes: ["uid"]`,
+      `disableOnNumbers: true`);
+    - sincronização no `import-worker` via `workerTasks`: jogos incrementais por marca d'água
+      `Game.updatedAt` (60 s, lotes de 500, aprovados → upsert / desaprovados → delete), hardware
+      completo (15 min) e jogos completo diário às 04:30 BRT (`games_tmp` + `swapIndexes`);
+    - `gameAlias.service.ts`, `gameMerge.ts` e `gameTriageUndo.ts` tocam `Game.updatedAt` na mesma
+      transação; `gamePopularity.service.ts` grava `"updatedAt" = now()` no `UPDATE` cru;
+    - scripts `pnpm search:setup` e `pnpm search:reindex [games|hardware]` (enfileira no worker);
+    - `/health` do `import-worker` expõe `search: { meili, lastSyncAt, pendentes }`.
+  - Testes: 8/8 suites (51 testes) passaram (`searchIndex.test.ts` + aliases + merge + undo +
+    popularidade + `backgroundJobs.test.ts`); `eslint` e `tsc --noEmit` limpos.
+  - Docs: `gamo-api/deploy/README.md` e `gamo-api/gamo_api_map.md` atualizados.
+- Commits em `gamo-api` (`master`, sem push):
+  - `096f5c16` — `chore(busca): adicionar cliente meilisearch e tabela SearchSyncState (#346)`
+  - `8fc48103` — `feat(deploy): adicionar serviço search (Meilisearch v1.60.2) nos composes (#346)`
+  - `ed4534c5` — `fix(busca): atualizar Game.updatedAt em aliases e popularidade (#346)`
+  - `dcb3eed5` — `feat(busca): módulo searchIndex, worker, cron, health e scripts CLI (#346)`
+  - `519c190a` — `test(busca): testes do módulo searchIndex e de updatedAt em aliases (#346)`
+  - `c703c99b` — `docs(busca): documentar Meilisearch no README de deploy e mapa da API (#346)`
+- **Pendente (staging e medições):** Docker Desktop local está desligado (`npipe:////./pipe/dockerDesktopLinuxEngine`). Assim que estiver ligado: publicar `./staging.sh api`, subir `search` + `import-worker-staging` no staging, rodar `search:setup` + `search:reindex`, medir `docker stats` + `free -m` a cada 5 s (pico de memória/CPU de `search` e `import-worker-staging`, swap e tempo total), anotar aqui e parar `search` e `import-worker-staging` no staging.
 
 ### Etapa 2 — Sinônimos (pequena)
 
