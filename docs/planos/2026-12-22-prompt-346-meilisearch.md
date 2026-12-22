@@ -178,7 +178,9 @@ jogos, consoles e acessórios no Meilisearch. Pessoas e anúncios continuam no P
 3. Testes Vitest: com Meili (ordem preservada, item desaprovado filtrado), Meili fora, Meili lento
    (> 300 ms), disjuntor abre e fecha, SEARCH_ENGINE=postgres igual a hoje, kit sem Meili.
 4. Placar: rode `pnpm search:score` no staging com SEARCH_ENGINE=postgres e =meili e anote os
-   dois no plano. Meili tem de ganhar no top 5 sem perder buscas que hoje acertam; liste as que
+   dois no plano (linha de base de 2026-12-22: Top 1 26/60, Top 5 30/60). Use SEARCH_SCORE_TOKEN
+   de uma conta de teste (teste1@staging.gamo.games; login feito NA VPS com a senha de
+   /opt/gamo/staging/.env, sem imprimir a senha nem o token) — anônimo leva 429 na ~25ª busca. Meili tem de ganhar no top 5 sem perder buscas que hoje acertam; liste as que
    pioraram.
 5. Rode /test-coverage-review. Docs: plano (Etapa 1b, placar), gamo_api_map.md, README do deploy
    (como desligar: SEARCH_ENGINE=postgres + restart da api).

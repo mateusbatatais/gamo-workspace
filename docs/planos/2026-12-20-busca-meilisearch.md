@@ -7,7 +7,8 @@ Data: 2026-12-20. Executor: Claude (ou Antigravity/Copilot por etapa). Revisão:
 **RETOMADO em 2026-12-22.** Decisão 1: Meilisearch. Decisão 2: começar só pelo catálogo
 (Etapas -1 a 2); anúncios e pessoas depois. Execução pelo Antigravity com os prompts de
 `docs/planos/2026-12-22-prompt-346-meilisearch.md`, um por conversa; o Claude revisa antes do push.
-Nada implementado ainda além da parada do builder na Etapa -1 e da medição de buscas sem resultado + placar base na Etapa 0 (ambas feitas em 2026-12-22, aguardando revisão/push do Mateus). Tarefa no admin: #346.
+Etapas -1 e 0 **em produção** (2026-12-22; placar base 60/60 registrado na Etapa 0). Próxima:
+Etapa 1a (Meilisearch no staging). Tarefa no admin: #346.
 
 ## Revisão de 2026-12-22 (muda partes do plano abaixo)
 
@@ -165,9 +166,31 @@ e a indexação do Meilisearch seja limitada (1 núcleo, ~256 MB, reindexação 
     porque `SCRAPING_THRESHOLDS.itemsPerDay.anonymous = 500` (~25 buscas anônimas com
     `DEFAULT_PER_PAGE = 20`) em `RATE_LIMIT_MODE=enforce`. `scripts/search-score.ts` foi ajustado
     para nunca dormir mais de 60 s num 429 e interromper com instrução clara.
-  - **Pendente:** rodar `SEARCH_SCORE_TOKEN=<jwt> pnpm search:score` no `gamo-api` (com token
-    autenticado, teto de 20.000 itens/dia ou isento para ADMIN/SUPER_ADMIN) para registrar aqui o
-    placar completo **60/60** antes da Etapa 1b.
+- **Placar completo no staging (2026-12-22 ~15:30, Postgres hoje, 60/60, conta `teste1`):**
+  **Top 1: 26/60 (43%) · Top 5: 30/60 (50%)** · latência média 320 ms · 0 erros. Esta é a linha
+  de base para a Etapa 1b.
+
+  | Categoria | Top 1 | Top 5 |
+  |---|---|---|
+  | exact | 13/14 | 14/14 |
+  | typo | 0/12 | 0/12 |
+  | abbreviation | 2/10 | 4/10 |
+  | roman | 3/8 | 4/8 |
+  | regional | 5/6 | 5/6 |
+  | wordOrder | 0/5 | 0/5 |
+  | accentPtEn | 3/5 | 3/5 |
+
+  Leitura: erro de digitação e ordem das palavras dão zero (consoles/acessórios usam a frase
+  inteira); abreviação e número romano dependem dos sinônimos da Etapa 2 ("ff7", "gta 5", "re4",
+  "final fantasy 8", "dark souls 3"). "zelda breath of the wild switch" acha o jogo, mas as
+  edições especiais vêm na frente. Para repetir: logar no staging e rodar
+  `SEARCH_SCORE_TOKEN=<jwt> pnpm search:score` no gamo-api (anônimo trava no 429 da ~25ª busca).
+
+**Etapa -1, medição depois (2026-12-22, deploys da API 18:04Z e do site 18:16Z):** builder parado
+sozinho ao fim dos dois deploys; `available` 3.176 → **5.242 MiB** (+2 GB), swap em uso
+1.085 → 835 MiB. Build do site: amostra de **1,79 GiB** no builder durante o Next.js (pico real
+pode ser um pouco maior; não é amostragem contínua). Redução do teto de 5 GB fica opcional: com o
+builder parado entre deploys, o risco só existe durante um deploy.
 
 ### Etapa 1 — Container e índice do catálogo (média)
 
