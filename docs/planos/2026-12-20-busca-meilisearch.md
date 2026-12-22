@@ -8,8 +8,8 @@ Data: 2026-12-20. Executor: Claude (ou Antigravity/Copilot por etapa). Revisão:
 (Etapas -1 a 2); anúncios e pessoas depois. Execução pelo Antigravity com os prompts de
 `docs/planos/2026-12-22-prompt-346-meilisearch.md`, um por conversa; o Claude revisa antes do push.
 Etapas -1 e 0 **em produção** (2026-12-22; placar base 60/60 registrado na Etapa 0). Etapa 1a
-**implementada e commitada localmente** em `gamo-api` (sem push); falta publicar e medir no staging
-(Docker Desktop local desligado). Tarefa no admin: #346.
+**concluída e medida no staging** (2026-12-22; aguardando revisão e push para produção; `search`
+do staging já parado). Tarefa no admin: #346.
 
 ## Revisão de 2026-12-22 (muda partes do plano abaixo)
 
@@ -258,7 +258,29 @@ builder parado entre deploys, o risco só existe durante um deploy.
     - `9abf7690` — `fix(busca): marca d'água (updatedAt, id), janela de 60s, guardas e heartbeat no searchIndex (#346)`
     - `23735b97` — `fix(deploy): chave mestra só no import-worker, --direct no search:reindex e staging sem worker (#346)`
   - Validação pós-correções: 3/3 suites (26 testes: `workerTasks`, `searchIndex`, `backgroundJobs`), `eslint` e `tsc --noEmit` limpos (exit 0).
-- **Pendente (staging e medições):** Docker Desktop local está desligado (`npipe:////./pipe/dockerDesktopLinuxEngine`). Assim que estiver ligado: publicar `./staging.sh api`, subir apenas `search` no staging, rodar `search-setup.js` e `search-reindex.js --direct` via container descartável (1 CPU / 512 MB), medir `docker stats` + `free -m` a cada 5 s (pico de memória/CPU de `search` e do container do script, swap e tempo total), anotar aqui e parar `search` no staging.
+- **Medição no staging (2026-12-22, `gamo-api` `23735b97`, `getmeili/meilisearch:v1.60.2`):**
+  - Publicado no staging via `./staging.sh api`; migration `20261222160000_search_sync_state` aplicada sem erro.
+  - Subido **apenas** `search` (`gamo-staging-search-1`, `cpus: 1.0`, `mem_limit: 512m`, `MEILI_MAX_INDEXING_THREADS=1`, `MEILI_MAX_INDEXING_MEMORY=256Mb`), sem `import-worker` no staging. `MEILI_MASTER_KEY` gerada direto em `/opt/gamo/staging/.env`.
+  - `node dist/scripts/search-setup.js` configurou `games` e `hardware` e criou a chave somente leitura (`gamo-api-search-only`).
+  - `node dist/scripts/search-reindex.js --direct` rodado em container descartável (`--cpus=1.0 --memory=512m`, 8 amostras de `docker stats` + `free -m` a cada ~7 s, `exit_code=0`, `aborted=0`):
+
+    | Métrica | Valor medido |
+    |---|---|
+    | `games` indexados | **229.065** (100% dos `Game` aprovados) em **52,8 s** (`52780 ms`) |
+    | `hardware` indexados | **2.582** (309 variações + 2.273 acessórios aprovados) em **0,9 s** (`915 ms`) |
+    | Tempo total do reindex | **57 s** (`2026-12-22T19:30:52Z` → `19:31:49Z`) |
+    | `search` RAM (antes → pico amostrado → pós-reindex em repouso) | `15,71 MiB` → `182,70 MiB` → **`208,6 MiB / 512 MiB` (40,75%)** |
+    | `search` CPU (pico / repouso) | **93,30%** de 1 núcleo / 0,03% |
+    | `search` OOM / restarts | `OOMKilled=false`, `restarts=0` |
+    | Container `search-reindex --direct` (pico RAM / CPU) | **`216,80 MiB / 512 MiB` (42,35%)** / **25,93%** |
+    | Disco do volume `meili_staging_data` | **`239,0 MiB`** (`games`: `indexSize` 232,8 MiB, `used` 142,8 MiB; `hardware`: `indexSize` 4,4 MiB) |
+    | `free -m` `available` (antes → mínimo na indexação → pós-reindex → pós-parada) | `4374` → **`4122`** (−252 MiB) → `4311` → `4453 MiB` |
+    | `Swap` em uso (antes → máximo → pós-parada) | **`373` → `373` → `373 MiB`** (+0 MiB) |
+
+  - `SearchSyncState` conferido no banco `gamo_staging`: `games` (`lastDocCount=229065`, `lastSyncedAt=2026-12-22 19:30:53.049`, `lastSyncedId=0`, `lastError=NULL`) e `hardware` (`lastDocCount=2582`, `lastSyncedAt=2026-12-22 19:31:46.739`, `lastSyncedId=0`, `lastError=NULL`).
+  - `/indexes/{games,hardware}/stats` retornou `200` com `isIndexing: false` e contagem exata.
+  - **Limpeza feita:** `docker compose stop search` no staging (`gamo-staging-search-1` parado) e arquivos temporários removidos da VPS.
+  - **Conclusão de capacidade:** com 1 CPU / 512 MB e `MEILI_MAX_INDEXING_MEMORY=256Mb`, a indexação completa coube com ampla folga (**208,6 MiB / 512 MiB** no `search`, 0 MiB de swap adicional e 57 s no total). A VPS aguenta sem upgrade de plano.
 
 ### Etapa 2 — Sinônimos (pequena)
 
