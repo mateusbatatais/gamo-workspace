@@ -246,7 +246,19 @@ builder parado entre deploys, o risco só existe durante um deploy.
   - `dcb3eed5` — `feat(busca): módulo searchIndex, worker, cron, health e scripts CLI (#346)`
   - `519c190a` — `test(busca): testes do módulo searchIndex e de updatedAt em aliases (#346)`
   - `c703c99b` — `docs(busca): documentar Meilisearch no README de deploy e mapa da API (#346)`
-- **Pendente (staging e medições):** Docker Desktop local está desligado (`npipe:////./pipe/dockerDesktopLinuxEngine`). Assim que estiver ligado: publicar `./staging.sh api`, subir `search` + `import-worker-staging` no staging, rodar `search:setup` + `search:reindex`, medir `docker stats` + `free -m` a cada 5 s (pico de memória/CPU de `search` e `import-worker-staging`, swap e tempo total), anotar aqui e parar `search` e `import-worker-staging` no staging.
+- **Correções da revisão do Claude (2026-12-22, commits novos sem amend):**
+  1. `touchWorkerTask(taskId)` em `src/shared/workerTasks.ts` renovando `lockedAt` a cada lote (e após `prepareTempIndex` / antes do swap) nos reindexes de `games` e `hardware`, evitando que tarefas longas (> 10 min) sejam recolhidas como travadas.
+  2. `lastSyncedId Int?` adicionado na mesma migration `20261222160000_search_sync_state` (confirmado na VPS só leitura que não está em `_prisma_migrations` nem em produção `gamo` nem em staging `gamo_staging`). Sincronização incremental persiste e retoma do par `(updatedAt, id)` — testado com 1.200 jogos no mesmo `updatedAt` atravessando 3 execuções.
+  3. Janela de atraso de commit (`updatedAt <= now() - 60 s`) no incremental para evitar pular linhas de transações longas.
+  4. Guardas no incremental: retorna `{ skipped: true }` quando não há estado inicial de `"games"` (`no_initial_state`) e quando há tarefa `search-reindex-games-full` em `RUNNING` (`full_reindex_running`).
+  5. Compose de produção usa `${MEILI_MASTER_KEY:-}` (não trava outros comandos `docker compose`); chave mestra vai só no `environment:` do `import-worker` e do `search`, nunca em `api.env`. README atualizado com a ordem correta.
+  6. Removido `import-worker-staging` do compose do staging; `scripts/search-reindex.ts` ganhou `--direct` para medição via container descartável (`docker compose run --rm` com 1 CPU / 512 MB). Contagem só leitura no banco de staging (2026-12-22): **`WorkerTask` com `status = 'PENDING'` = 0**.
+  - Commits das correções em `gamo-api` (`master`, sem push):
+    - `34ba33ab` — `fix(worker): adicionar touchWorkerTask para heartbeat de tarefas longas (#346)`
+    - `9abf7690` — `fix(busca): marca d'água (updatedAt, id), janela de 60s, guardas e heartbeat no searchIndex (#346)`
+    - `23735b97` — `fix(deploy): chave mestra só no import-worker, --direct no search:reindex e staging sem worker (#346)`
+  - Validação pós-correções: 3/3 suites (26 testes: `workerTasks`, `searchIndex`, `backgroundJobs`), `eslint` e `tsc --noEmit` limpos (exit 0).
+- **Pendente (staging e medições):** Docker Desktop local está desligado (`npipe:////./pipe/dockerDesktopLinuxEngine`). Assim que estiver ligado: publicar `./staging.sh api`, subir apenas `search` no staging, rodar `search-setup.js` e `search-reindex.js --direct` via container descartável (1 CPU / 512 MB), medir `docker stats` + `free -m` a cada 5 s (pico de memória/CPU de `search` e do container do script, swap e tempo total), anotar aqui e parar `search` no staging.
 
 ### Etapa 2 — Sinônimos (pequena)
 
