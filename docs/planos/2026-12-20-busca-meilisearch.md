@@ -369,6 +369,39 @@ builder parado entre deploys, o risco só existe durante um deploy.
    `2 = ii … 10 = x`. Salvar no admin manda para o Meilisearch na hora.
 2. Lista inicial vem das "Buscas sem resultado" da Etapa 0.
 
+**Andamento da Etapa 2 (2026-12-22, feita pelo Claude; o Antigravity ficou sem conta):**
+- Adiantada para antes da 1c porque a 1b perdeu 4 siglas ("gta sa", "gta vice city", "mk3",
+  "sotn") que o Postgres achava pela descrição do jogo.
+- `SearchSynonym` (`terms String[]`, `note`) + migration `20261223000000_search_synonym` com 67
+  grupos. A tabela "Buscas sem resultado" de produção estava vazia (seis horas de uso), então a
+  lista saiu do placar e do conhecimento do catálogo: siglas de série, sigla colada a número
+  (o Meilisearch não separa "mk3": precisa de grupo próprio), consoles e romanos 2–9.
+  **`x`=10 e `i`=1 ficaram de fora**: "Mega Man X" acharia "Mega Man 10" e "Xbox" viraria
+  "10box"; três buscas de proteção entraram no placar ("mega man x", "final fantasy x",
+  "xbox one").
+- Admin edita em Busca do catálogo → aba "Sinônimos" (Auditoria `SearchSynonym`). Cada escrita
+  enfileira `search-apply-synonyms` no import-worker (nada de Meilisearch na requisição); setup e
+  reindex completos já criam o índice com a lista e reaplicam se ela mudou no meio do reindex.
+  Mudar sinônimo não reindexa documento: vale em segundos.
+- Placar no staging (lista aplicada direto no Meilisearch do staging, que é só configuração do
+  índice; a API não muda):
+
+  | | Etapa 1b (sem sinônimos) | Etapa 2 (67 grupos) |
+  |---|---|---|
+  | Top 1 (60 originais) | 41/60 | **53/60** |
+  | Top 5 (60 originais) | 45/60 | **57/60** |
+  | abbreviation T1 / T5 | 2/10 / 2/10 | **10/10 / 10/10** |
+  | roman T1 / T5 | 2/8 / 4/8 | **6/8 / 7/8** |
+  | Com as 3 de proteção | — | Top 1 54/63, Top 5 60/63 |
+
+  Nenhuma categoria piorou. Fora do Top 5: "metal ger solid" e "dualsok 4" (erro de digitação
+  demais para a palavra) e "street fighter 2" (vem `street-fighter-2` e variações do II, mas o
+  placar espera outros slugs).
+- Achado do Mateus no mesmo dia: "transfer pack" não acha o "Transfer Pak" ao adicionar
+  acessório. No Meilisearch já acha (testado em produção: também "rumble pack" e "expansion
+  pack"); a tela de adicionar usa `GET /api/accessories`, que ainda é Postgres. Resolve na
+  Etapa 1c (Prompt 5), que vira a próxima.
+
 ### Etapa 3 — Anúncios e pessoas (média)
 
 1. Índice `listings`: só anúncio ativo e visível; título, item, plataforma, estado, preço, moeda,
