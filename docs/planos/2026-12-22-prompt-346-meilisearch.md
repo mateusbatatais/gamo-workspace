@@ -309,35 +309,67 @@ staging e ações do Mateus.
 
 ---
 
-## Prompt 7 — Etapa 2: sinônimos
+## Prompt 7 — Etapa 2: sinônimos (adiantado para antes do 5, em 2026-12-22)
 
-Depois de alguns dias de "Buscas sem resultado" em produção.
+Adiantado porque a Etapa 1b (busca do topo no Meilisearch, em produção desde 2026-12-22) perdeu 4
+siglas que o Postgres achava pela descrição do jogo.
 
 ```
 Monorepo Gamo. Leia AGENTS.md da raiz, gamo-api/AGENTS.md, gamo-admin/AGENTS.md e o plano
-docs/planos/2026-12-20-busca-meilisearch.md inteiro (Etapa 2). Português nos comentários/docs,
-inglês no código. Nunca use `any`. Nunca pule hooks do git. Commit seletivo. Não faça push.
+docs/planos/2026-12-20-busca-meilisearch.md inteiro (Etapa 2 e "Andamento da Etapa 1b").
+Português nos comentários/docs, inglês no código. Nunca use `any`. Nunca pule hooks do git.
+Commit seletivo (nunca git add -A: há arquivos de outras conversas). Não faça push.
+Antes de CADA commit rode a suíte INTEIRA do gamo-api (pnpm test) e `npx tsc --noEmit`.
 
-Tarefa: Etapa 2 da #346 — sinônimos editáveis no admin. Como todas as buscas passam pelo motor
-central, os sinônimos valem para todas de uma vez.
+Contexto: a busca do topo (/api/search) já usa o Meilisearch em produção (SEARCH_ENGINE=meili).
+O placar do staging subiu para Top1 41/60 e Top5 45/60, mas PIOROU em 4 siglas que o Postgres
+achava pela descrição: "gta sa", "gta vice city", "mk3", "sotn". Esta etapa precisa recuperá-las
+sem perder nenhuma das 45 que acertam hoje.
 
-1. gamo-api: model SearchSynonym { id, terms String[] (grupo equivalente), createdAt, updatedAt }
-   + migration; CRUD admin com Auditoria; ao salvar, enfileirar tarefa no worker que manda TODOS
-   os grupos para os índices games e hardware (updateSynonyms). Nada de chamada ao Meilisearch
-   dentro da requisição do admin. O reindex completo (games_tmp/hardware_tmp) também aplica os
-   sinônimos ao criar o índice novo.
-2. Lista inicial por migration de dados: ff = final fantasy; gta = grand theft auto;
-   sa = san andreas; re = resident evil; mk = mortal kombat; mega drive = genesis;
-   snes = super nintendo; ps1 = psx = playstation; números 2=ii … 10=x. Mais o que aparecer no
-   topo de admin → Busca do catálogo → "Buscas sem resultado" (consulte em produção só leitura,
-   ou peça ao Mateus a lista).
-3. gamo-admin, página "Busca do catálogo" → aba "Sinônimos": lista, criar, editar, apagar.
-4. Testes Vitest (CRUD, tarefa enfileirada, payload enviado, reindex aplica). Placar
-   `pnpm search:score` antes e depois no staging, anotado no plano.
-5. Docs: plano, gamo_api_map.md, gamo_admin_map.md; ficha no catálogo de funcionalidades
+Tarefa: Etapa 2 da #346 — sinônimos editáveis no admin. Valem para todas as buscas que passam
+pelo motor central (searchCatalogIds).
+
+1. gamo-api: model SearchSynonym { id, terms String[] (grupo equivalente, mínimo 2, normalizados
+   em minúsculas sem acento), createdAt, updatedAt } + migration (na lista catalog do
+   seed-staging.sql: é catálogo, sem dado pessoal). CRUD admin com Auditoria.
+   Ao salvar, enfileirar tarefa no worker (workerTasks) que manda TODOS os grupos para os
+   índices games e hardware (updateSynonyms; cada termo do grupo aponta para os outros).
+   Nada de chamada ao Meilisearch dentro da requisição do admin. O reindex completo diário
+   (games_tmp + swapIndexes) TEM de aplicar os sinônimos no índice novo antes da troca — senão
+   eles somem todo dia às 04:30. O `search:setup` também aplica.
+2. Lista inicial por migration de dados:
+   - siglas: ff = final fantasy; gta = grand theft auto; sa = san andreas; re = resident evil;
+     mk = mortal kombat; sotn = symphony of the night; botw = breath of the wild;
+     totk = tears of the kingdom; oot = ocarina of time; mgs = metal gear solid;
+     cod = call of duty; kh = kingdom hearts; dk = donkey kong.
+   - token colado: o Meilisearch não separa "mk3" nem "ff7". Crie grupos explícitos para os
+     casos do placar e os mais comuns (mk3 = mortal kombat 3; ff7 = final fantasy 7;
+     re4 = resident evil 4; gta5 = gta v; gtasa = gta san andreas), ou normalize letras+dígito
+     na consulta ("mk3" → "mk 3") no searchCatalogIds — escolha um, explique e teste.
+   - consoles: mega drive = genesis; snes = super nintendo; ps1 = psx = playstation;
+     dualshock = dual shock.
+   - romanos: 2=ii … 9=ix. CUIDADO com "x" e "i": "Mega Man X" não é "Mega Man 10" e "Xbox"
+     não pode virar "10box". Teste "mega man x", "final fantasy x" e "xbox one" antes de decidir
+     se "x"=10 entra; se piorar qualquer uma, deixe 10/x de fora e registre no plano.
+   - mais as buscas do topo de admin → Busca do catálogo → "Buscas sem resultado" em produção.
+     Consulte SÓ LEITURA na VPS (tabela SearchMiss, top 50 por count) e só use as que forem
+     claramente nome de jogo/console. Não copie texto que pareça nome de pessoa.
+3. gamo-admin, página "Busca do catálogo" → aba "Sinônimos": lista, criar, editar, apagar,
+   seguindo o padrão das abas "Buscas sem resultado" e "Uso". Aviso na tela de que a mudança
+   leva até 1 minuto para valer.
+4. Placar: acrescente ao queries.ts casos de proteção — "mega man x", "xbox one",
+   "final fantasy x", "re:zero" (se existir no staging; confira o slug, não invente). Rode
+   `pnpm search:score` no staging (search do staging já está ligado; token da conta teste1 com
+   login feito NA VPS, sem imprimir senha nem token) ANTES e DEPOIS. Meta: recuperar as 4 siglas
+   e não perder nenhuma das 45 que acertam hoje. Liste o que mudou, para cima e para baixo.
+5. Testes Vitest: CRUD, normalização, tarefa enfileirada, payload enviado ao Meili, reindex
+   completo aplica sinônimos, setup aplica.
+6. Rode /test-coverage-review. Docs: plano (Etapa 2, placar), gamo_api_map.md,
+   gamo_admin_map.md, deploy/README.md; ficha no catálogo de funcionalidades
    (node tools/gamo-admin.mjs features ...) se a chave existir, senão a ficha pronta no resumo.
 
-Commits pequenos, mensagem em português com "(#346)". Ao final: commits, placar e ações do Mateus.
+Commits pequenos, mensagem em português com "(#346)". Ao final: commits, placar antes/depois e
+o que o Mateus precisa fazer.
 ```
 
 ---
