@@ -450,32 +450,79 @@ o que o Mateus precisa fazer.
 
 ## Prompt 8 — Etapa 3: pessoas (barra do topo, menções, colecionadores)
 
-Depois de ver na aba "Uso" quanto as buscas de pessoas pesam.
+Revisado em 2026-12-23, depois das Etapas 1c, 1d, 2 e 4 em produção. O índice de anúncios
+(`listings`) previsto no plano saiu do escopo: o marketplace já busca pelos IDs do catálogo
+(Etapa 1d), e um índice de anúncios poria cidade/UF e apelido de vendedor no Meilisearch sem
+ganho de busca.
 
 ```
-Monorepo Gamo. Leia AGENTS.md da raiz, gamo-api/AGENTS.md, a skill .claude/skills/lgpd-review e
-o plano docs/planos/2026-12-20-busca-meilisearch.md inteiro (Etapa 3 e "Mapa das buscas",
-seções 1, 9 e 10). Português nos comentários/docs, inglês no código. Nunca use `any`. Nunca pule
-hooks do git. Commit seletivo. Não faça push.
+Monorepo Gamo. Leia AGENTS.md da raiz, gamo-api/AGENTS.md, a skill .claude/skills/lgpd-review e o
+plano docs/planos/2026-12-20-busca-meilisearch.md inteiro. Português nos comentários/docs, inglês no
+código. Nunca use `any`. Nunca pule hooks do git. Commit seletivo (nunca git add -A). NÃO faça push
+e NÃO escreva em produção (nem rode reindex lá). Teste só no staging (./staging.sh api).
 
-Tarefa: Etapa 3 da #346 — índice `users` no Meilisearch para buscar pessoas.
+Tarefa: Etapa 3 da #346 — índice `users` no Meilisearch para buscar PESSOAS.
+O índice de anúncios (`listings`) do plano NÃO entra: o marketplace já busca pelos IDs do catálogo
+(Etapa 1d). Registre essa decisão no plano.
 
-1. Documento só com o que já é público: id, slug, nickname. NADA de nome civil, e-mail,
-   telefone, cidade. Fora do índice: SUPER_ADMIN, conta excluída/anonimizada, banida, em
-   shadowban, e quem escondeu o perfil nas configurações de privacidade (confira os campos).
-   Sincronização igual à dos jogos (marca d'água em User.updatedAt, se existir; senão proponha
-   antes de fazer) + reindex diário; exclusão de conta, anonimização e banimento tiram do índice
-   NA HORA (tarefa no worker disparada pelo próprio fluxo).
-2. Motor: `searchUserIds(query, { limit })` no searchIndex.query.ts, mesmas regras (300 ms,
-   disjuntor, null = Postgres). A API carrega do Postgres com `id in [...]` + os filtros de hoje;
-   bloqueios continuam por quem busca (notIn dos bloqueados), aplicados no Postgres.
-3. Usar em: searchUsers (GET /api/user/search: menções, convites, grupos, privacidade),
-   parte "collectors" do searchGlobal e GET /api/user/collectors?search= (+ mapa).
-4. Testes Vitest: quem não pode aparecer não aparece (cada caso do item 1), bloqueado filtrado,
-   sem motor igual a hoje, exclusão de conta tira do índice.
-5. /lgpd-review obrigatório. Staging: conferir à mão e anotar no plano.
-6. Docs: plano (Etapa 3), gamo_api_map.md, README do deploy (índice novo, como reindexar).
+Contexto do código (confira, não confie cegamente):
+- GET /api/user/search (menções, convites, grupos, privacidade):
+  user.service.searchUsers → user.repository.searchUsers. Hoje: deletedAt null + PUBLIC_AUTHOR_WHERE
+  (requiresModeration=false) + nickname/slug contains + notIn bloqueados; limite 5.
+- Busca do topo (search.service.ts, parte "collectors"): usa o mesmo searchUsers com
+  GLOBAL_GROUP_LIMIT e bloqueados.
+- GET /api/user/collectors?search= e o mapa (getCollectors, countCollectors, getCollectorsForMap em
+  user.repository.ts): SQL cru com ILIKE em slug/nickname; filtros requiresModeration=false,
+  role != SUPER_ADMIN, deletedAt null, estado (UF) e ordenação própria (sortBy).
+- Nome civil (User.name) NÃO é público desde 2026-12-21 (publicDb.ts). Só apelido e slug.
+- Campos de exclusão: User.deletedAt, User.blocked/blockedUntil (banimento), User.shadowbannedAt,
+  requiresModeration, role.
+
+1. Índice `users` (searchIndex.documents.ts / settings):
+   - documento: id, nickname (ou slug se vazio), slug. NADA além disso: sem nome civil, e-mail,
+     telefone, cidade/UF, foto, nível, XP. searchableAttributes [nickname, slug].
+   - SEM sinônimos do catálogo (withSynonyms não se aplica a este índice) — "gta" não pode virar
+     apelido de ninguém.
+   - fora do índice: deletedAt preenchido (inclui anonimizada), SUPER_ADMIN, blocked=true,
+     shadowbannedAt preenchido. requiresModeration continua filtrado no Postgres (muda muito).
+2. Sincronização no import-worker (nunca na API), mesmo padrão do hardware:
+   - reindex completo do `users` a cada 15 min (users_tmp + swapIndexes) — a tabela é pequena e
+     várias mudanças de banimento/exclusão são feitas por SQL/updateMany que não tocam updatedAt;
+   - incremental por (updatedAt, id) a cada 60 s junto com o dos jogos (para apelido novo aparecer
+     rápido);
+   - remoção NA HORA: enfileire uma tarefa `search-remove-user` (WorkerTask, payload só o id) em
+     user.service.anonymizeUser, no anonymizeUser do admin (admin.service.ts), no banimento e no
+     shadowban do admin. Se MEILI_URL não existir, não enfileira. Falha ao enfileirar só loga
+     (o reindex de 15 min corrige).
+   - SearchSyncState com chave "users"; card do admin (Etapa 4) mostra a contagem de documentos
+     de `users` (só o número) e o snapshot grava usersDocs (migration).
+3. Motor: use o searchCatalogIds existente com um kind novo "users" (ou função irmã
+   searchUserIds) — mesmas regras: 300 ms, disjuntor, contadores da Etapa 4, null = Postgres,
+   interruptor do admin.
+4. Uso — o Meilisearch só traduz texto em IDs; TODOS os filtros de hoje continuam no Postgres,
+   exatamente como estão em cada rota (não unifique nem afrouxe nenhum):
+   - searchUsers: `id in ids` + filtros atuais; ordem do Meilisearch (orderByIds); limite igual.
+   - collectors e mapa: `u.id = ANY(${ids})` no SQL cru no lugar do ILIKE, com matchAll: true;
+     mantém sortBy, UF, paginação e o count com a mesma condição. 0 IDs = lista vazia e total 0.
+   - Meilisearch fora (null) = ILIKE de hoje, sem mudança.
+   - Aceito: busca por pedaço no meio da palavra ("teus" achando "mateus") deixa de funcionar;
+     prefixo e erro de digitação passam a funcionar. Registre no plano.
+5. Testes Vitest:
+   - documento não leva nenhum campo além de id/nickname/slug (teste que falha se alguém
+     acrescentar campo);
+   - excluído, anonimizado, SUPER_ADMIN, banido e shadowban ficam fora do índice;
+   - anonimizar / banir / shadowban enfileira a remoção;
+   - bloqueado por quem busca não aparece (filtro no Postgres);
+   - moderação continua filtrada; sem Meilisearch = comportamento atual;
+   - collectors: matchAll, ordenação e total com IDs; 0 IDs.
+6. Staging: publique (./staging.sh api), rode o reindex do `users` NO STAGING e confira à mão com
+   as contas teste1..10 (por apelido, com erro de digitação e por slug) na busca do topo, nas
+   menções e em /collectors. Anote no plano. Não use nome de pessoa real em teste, fixture ou doc.
+7. Rode /lgpd-review (obrigatório) e /test-coverage-review. Suíte inteira, tsc e lint.
+8. Docs: plano (Etapa 3 + decisão sobre listings), gamo_api_map.md, deploy/README.md (índice
+   novo, como reindexar, remoção na hora). Ficha do catálogo de funcionalidades #224: atualize
+   com node tools/gamo-admin.mjs features ... se a chave existir; senão, texto pronto no resumo.
 
 Commits pequenos, mensagem em português com "(#346)". Ao final: commits, resultado do
-/lgpd-review e ações do Mateus.
+/lgpd-review, o que conferiu no staging e as ações do Mateus.
 ```
