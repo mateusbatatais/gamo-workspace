@@ -526,3 +526,84 @@ Contexto do código (confira, não confie cegamente):
 Commits pequenos, mensagem em português com "(#346)". Ao final: commits, resultado do
 /lgpd-review, o que conferiu no staging e as ações do Mateus.
 ```
+
+---
+
+## Prompt 9 — Busca do topo sem abas: blocos + chips + melhor resultado
+
+Aprovado pelo Mateus em 2026-12-23 (reclamação de usuário: as abas escondem o resultado).
+Fazer DEPOIS do Prompt 8 (Etapa 3 mexe na mesma busca do topo). Tarefa própria no admin.
+
+```
+Monorepo Gamo. Leia AGENTS.md da raiz, gamo-api/AGENTS.md, gamo-web/AGENTS.md, gamo-app/AGENTS.md e
+docs/planos/2026-12-20-busca-meilisearch.md. Português nos comentários/docs/textos, inglês no código,
+textos visíveis por i18n (web e app). Nunca use `any`. Cores só do preset do gamo-web (cor fora da
+paleta = pare e pergunte). Reaproveite componentes existentes (Tabs/Chip/Badge/Skeleton, cards de
+item do market, avatar) antes de criar novos. Nunca pule hooks do git. Commit seletivo. NÃO faça
+push. Teste no staging (./staging.sh api web).
+
+Tarefa: a busca do topo (web: components/organisms/Modals/SearchModal/SearchModal.tsx; app:
+hooks/useGlobalSearch.ts e a tela que o usa) troca as 5 abas por UMA lista em blocos, com filtros
+em chips. Hoje GET /api/search já devolve tudo numa chamada (games, consoles, accessories,
+collectors, marketplace; 5 de cada).
+
+Desenho aprovado:
+- Chips no alto: Tudo (padrão) · À venda · Jogos · Consoles · Acessórios · Pessoas. Chip com número
+  quando houver resultado; sem resultado fica apagado (não some, não clica).
+- Em "Tudo", nesta ordem, blocos vazios somem:
+  1. MELHOR RESULTADO (só com acerto forte — ver API): capa, nome, plataforma, ano e
+     "N à venda a partir de R$ X" com botão para os anúncios daquele item.
+  2. À VENDA (3): foto, nome, plataforma, estado/tipo, preço à direita (leilão: "lance R$ X").
+  3. CATÁLOGO (4): jogos, consoles e acessórios MISTURADOS na ordem de relevância, cada linha com
+     etiqueta discreta do tipo ("Jogo · NES", "Console", "Acessório").
+  4. PESSOAS (2): avatar redondo, apelido, nível. NUNCA nome civil.
+  Cada bloco com título + ícone e "Ver todos →" (leva ao chip correspondente).
+- Clicar num chip mostra só aquele tipo, com até 20 itens (nova chamada com `type`).
+- Carregando: esqueleto do tamanho de cada bloco; manter o resultado anterior na tela até chegar o
+  novo (sem piscar vazio).
+- Teclado (web): ↑/↓ percorre itens de todos os blocos, Enter abre o item; Enter no campo sem item
+  selecionado abre a página de resultados /busca?q=... (gamo-web) com os mesmos chips e blocos e
+  paginação por chip (`type` + `page`). Esc fecha. Acessível (role listbox/option, aria-selected).
+- Campo vazio: recentes e "em alta" como hoje.
+- Celular: tela cheia, chips rolando para o lado. App igual ao web.
+
+API (gamo-api, src/modules/search):
+1. Resposta ADITIVA em GET /api/search — mantenha games/consoles/accessories/collectors/marketplace
+   como estão (app antigo e kit.service usam). Acrescente:
+   - `catalog: SearchResultItem[]` (jogos+consoles+acessórios intercalados pela relevância do
+     Meilisearch; com Meilisearch fora, intercale jogos, consoles, acessórios);
+   - `bestMatch: { item: SearchResultItem; listingCount: number; minPrice: number | null;
+     currency } | null` — só quando o 1º do catálogo bate forte com a busca (nome normalizado igual
+     ou começa com a busca inteira e a busca tem ≥ 3 letras; documente a regra e teste "mario" sem
+     melhor resultado vs "super mario 64" com). listingCount/minPrice: uma consulta agregada com
+     índice nos anúncios ativos e visíveis daquele item, na moeda do vendedor sem converter;
+   - `counts: { marketplace, games, consoles, accessories, users }` — catálogo e pessoas pelo
+     estimatedTotalHits do Meilisearch (sem custo); marketplace com teto (conte até 51 e mostre
+     "50+") para não varrer tabela.
+2. Parâmetros `type` (market|games|consoles|accessories|users) e `page` (limite 20) para o chip e a
+   página /busca. Sem `type`: limites 3 (À venda) / 4 (catálogo) / 2 (pessoas) / 1 (melhor
+   resultado) nos campos NOVOS; os campos antigos ficam com 5.
+3. Mesmos filtros de hoje (bloqueados, moderação, privacidade, PUBLIC_AUTHOR_WHERE, anúncio só
+   ativo e visível). Nada de nome civil (publicDb).
+4. Nada de CPU pesado: tudo com limite e índice; a contagem com teto. Meça no staging o tempo da
+   chamada sem `type` para 10 buscas (anote no plano; meta p95 < 300 ms).
+5. Testes Vitest: formato aditivo (campos antigos intactos), intercalação do catálogo, regra do
+   melhor resultado, contagem com teto, `type`+`page`, filtros de bloqueio/moderação mantidos.
+
+Web (gamo-web): hook em hooks/ (não fetch no componente), React Query com chave pela busca e
+`type`, cancelamento da chamada anterior (signal), placeholderData = resultado anterior,
+staleTime 60 s, debounce 300 ms (já existe), mínimo 2 letras. Imagens pequenas com lazy. Página
+/busca (SSR leve, noindex). Testes: SearchModal.test.tsx atualizado (blocos, chips, teclado, Enter
+→ /busca, bloco vazio some) e um teste da página /busca.
+
+App (gamo-app): mesmo desenho em React Native (chips em ScrollView horizontal, SectionList para os
+blocos), mesmo hook de dados com cancelamento. Teste Jest do hook/tela. Nada de .test.tsx dentro de
+gamo-app/app/.
+
+Fechamento: /test-coverage-review e /lgpd-review (tela mostra pessoas); suíte, tsc e lint dos três;
+docs: gamo_functionality_map.md, gamo_app_feature_map.md, gamo_api_map.md e o plano; ficha do
+catálogo de funcionalidades da busca atualizada (node tools/gamo-admin.mjs features ...).
+Commits pequenos por repo, mensagem em português com "(#363)". Ao final: commits,
+tempos medidos, prints/descrição do que conferiu no staging e ações do Mateus (push na ordem
+api → web → app; OTA do app).
+```
