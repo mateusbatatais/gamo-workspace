@@ -508,15 +508,44 @@ de hardware falhou (a seguinte passou). Correção: staging parado, serviço ren
 
 - **B6 — Central de avisos para alerta vermelho do Meilisearch:** a central "Para conferir" (`triageInbox.service.ts`) hoje é exclusiva para itens de triagem de catálogo (`game`/`hardware`/`platform` em `*AiReview`) e não suporta avisos operacionais/infraestrutura. Seguindo a regra do pedido, não foi criado e-mail novo e o alerta ficou apenas no card vermelho do Dashboard. Se quiser ver quedas do Meilisearch também na central, vale criar uma seção/tabela de alertas operacionais lá.
 
-### Etapa 3 — Anúncios e pessoas (média)
+### Etapa 3 — Pessoas (índice `users`; `listings` descartado)
 
-1. Índice `listings`: só anúncio ativo e visível; título, item, plataforma, estado, preço, moeda,
-   cidade/UF, apelido do vendedor. **Sem** endereço, telefone, e-mail, CPF. Filtros: plataforma,
-   estado, faixa de preço, UF.
-2. Índice `users`: só apelido, nome público, foto e nível; fora quem pediu exclusão, está banido ou
-   em shadowban. Bloqueios são por quem busca: filtro `ownerId NOT IN [...]` na consulta.
-3. Sai do índice na hora em: exclusão de conta, anonimização, banimento, anúncio vendido/pausado.
-4. `/lgpd-review` obrigatório nesta etapa.
+**Decisão (2026-12-23):** o índice de anúncios (`listings`) **não entra** — o marketplace já busca pelos IDs do catálogo desde a Etapa 1d.
+
+**Andamento da Etapa 3 (2026-12-23, sem push):**
+- **Implementado e validado:**
+  - Migration `20261223160000_search_users_index`: adiciona `SearchEngineSnapshot.usersDocs` (`Int @default(0)`) e índice `User_updatedAt_id_idx` (`@@index([updatedAt, id])`). `SearchEngineSnapshot` e `SearchSyncState` permanecem fora da lista `catalog` do `seed-staging.sql`.
+  - Índice `users` (`searchIndex.client.ts` / `searchIndex.documents.ts`):
+    - Documento mínimo (LGPD): **apenas** `{ id, nickname, slug }` (se `nickname` vazio, usa `slug`); sem nome civil, e-mail, telefone, cidade/UF, foto, nível ou XP. `searchableAttributes: ["nickname", "slug"]`.
+    - **Sem sinônimos do catálogo** (`withSynonyms` nunca se aplica a `users`; `applySearchSynonyms` só toca `games` e `hardware`).
+    - Fora do índice: `deletedAt` preenchido (inclui anonimizada), `SUPER_ADMIN`, `blocked=true`, `blockedUntil` futuro e `shadowbannedAt` preenchido. `requiresModeration` continua filtrado no Postgres.
+    - `setupSearchIndexes` cria nova chave `gamo-api-search-only` cobrindo `["games", "hardware", "users"]` quando a chave existente só cobre `games`/`hardware` (sem apagar a antiga).
+  - Sincronização no `import-worker` (`searchIndex.sync.ts`, `searchIndex.cron.ts`, `workerTaskHandlers.ts`):
+    - `search-sync-users-incremental` a cada 60 s por `(updatedAt, id)` (para novos apelidos);
+    - `search-reindex-users-full` a cada 15 min (`users_tmp` + `swapIndexes`);
+    - `search-remove-user` (payload só `{ userId }`) enfileirada na hora (sem `MEILI_URL` não enfileira; erro só loga) em `user.service.anonymizeUser`, `admin.service.deleteUser`, `userRestrictions.suspendUser`, `userRestrictions.setUserShadowban(true)`, `admin.controller.updateSellerSettings(blocked=true)` e `childSafety`.
+  - Motor e rotas: `kind: "users"` e atalho `searchUserIds` em `searchIndex.query.ts`.
+    - `user.repository.searchUsers` (busca do topo e menções): padrão `"last"` + `orderByIds`, mantendo `deletedAt: null`, `PUBLIC_AUTHOR_WHERE` e `notIn` bloqueados no Postgres; `search.service.ts` propaga `useMeili`.
+    - `getCollectors`, `countCollectors` e `getCollectorsForMap`: `matchAll: true` e `u.id = ANY(${ids}::int[])` no SQL cru (`0` IDs = vazio/0; `null` = `ILIKE` atual); `user.service.getCollectors` resolve os IDs uma única vez para página e total.
+    - **Aceito:** busca por pedaço no meio da palavra deixa de funcionar (prefixo e erro de digitação passam a funcionar).
+  - `gamo-admin` (`9434562`): card **Busca (Meilisearch)** (`SearchEngineCard.tsx`) exibe contagem de usuários (`usersDocs`), última sincronização de usuários e botão **"Reindexar usuários"** (`SUPER_ADMIN`, diálogo MUI).
+  - Testes: `tsc --noEmit` EXIT 0, `eslint` EXIT 0, `gamo-api` `685/687` arquivos (`7.730` testes PASS na rodada cheia + `15/15` em `searchUsers`/`collectorsPrivacy` + `23/23` nos 4 testes reforçados); `gamo-admin` `tsc`, `eslint` e `SearchEngineCard.test.tsx 4/4` PASS.
+  - `/lgpd-review`: **sem achados bloqueantes** (8/8 conformes; 2 observações pré-existentes `BAIXO` e 1 informativa sobre revogar a chave `search-only` antiga após a troca em produção).
+  - `/test-coverage-review`: reforçados `userRestrictions.test.ts`, `childSafety.test.ts`, `admin.updateSellerSettings.blockInfluencer.test.ts` e `searchEngine.monitoring.test.ts` (`688cf21a`); `admin.service.deleteUser` permanece como gap conhecido em `TESTING_GAPS.md`.
+  - Catálogo de funcionalidades: ficha **#224** atualizada via `node tools/gamo-admin.mjs features update 224`.
+- **Conferência no staging (`c6324cf5` API + `9434562` admin, contas `teste1..teste10`):**
+  - `search-setup.js` criou nova chave `gamo-api-search-only` (`uid=0ede67f3-...`) cobrindo `games`, `hardware` e `users` e atualizou `/opt/gamo/staging/api-staging.env` (backup `api-staging.env.bak-users`).
+  - `search-reindex.js --direct users` → **`indexed=10, durationMs=1275`**.
+  - Chaves dos documentos em `/indexes/users/documents`: **`[['id', 'nickname', 'slug']]`**; `/indexes/users/settings/synonyms`: **`{}`**.
+  - `GET /api/search?q=teste1` → HTTP 200 (`teste-1` em 1º); `q=tste10` → HTTP 200 (`['teste-10']`); `q=teste-3` → HTTP 200 (`teste-3` em 1º).
+  - `GET /api/user/search?q=teste2` → HTTP 200 (`teste-2` em 1º); `q=tste10` → HTTP 200 (`['teste-10']`); `q=teste-4` → HTTP 200 (`teste-4` em 1º).
+  - `GET /api/user/collectors?search=teste1` → HTTP 200 (`total=10`); `search=tste10` → HTTP 200 (`total=1`, `['teste-10']`); `search=teste-5` → HTTP 200 (`total=1`, `['teste-5']`); `search=zzzznaoexiste` → HTTP 200 (`total=0`).
+  - `GET /api/user/collectors/map?...&search=teste1` → HTTP 200 (`count=10`); `search=tste10` → HTTP 200 (`count=1`, `['teste-10']`).
+  - `GET /api/admin/search-engine/status` → HTTP 200 (`syncState.users.lastDocCount=10`, `lastError=null`).
+  - `https://admin-staging.gamo.games/` → HTTP 200 (`index-BqGMXFkV.js`).
+- **Commits locais (sem push):**
+  - `gamo-api`: `3dad93a4` (`feat(busca): índice users sem sinônimos, sync, remoção imediata e snapshot (#346)`), `ee2314ca` (`feat(busca): integrar índice users em searchUsers, busca do topo e collectors (#346)`), `c6324cf5` (`docs(busca): documentar índice users e passos de deploy da Etapa 3 (#346)`), `688cf21a` (`test(busca): reforçar testes de remoção imediata e monitoramento de users (#346)`).
+  - `gamo-admin`: `9434562` (`feat(dashboard): exibir contagem de usuários e reindex de users no card Meilisearch (#346)`).
 
 ### Etapa 4 — Admin e operação (pequena)
 
