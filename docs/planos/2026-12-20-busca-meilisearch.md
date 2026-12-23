@@ -412,6 +412,41 @@ de hardware falhou (a seguinte passou). Correção: staging parado, serviço ren
 `search-staging` (commit no gamo-api, compose copiado na VPS com backup), produção conferida
 20/20. Regra no README do deploy: nenhum serviço do staging com nome igual a um da produção.
 
+**Andamento da Etapa 1c (2026-12-22, execução autônoma noturna, sem push):**
+- Implementado e validado:
+  - `gamo-api`: `MAX_SEARCH_LIMIT`/`CATALOG_SEARCH_ID_LIMIT = 1000` e `orderByIds` compartilhado em
+    `src/modules/searchIndex/searchIndex.query.ts` (reusado por `search.service.ts`).
+  - `GET /api/games?search=`, `GET /api/consoles?search=` e `GET /api/accessories?search=`:
+    `sort` opcional nos schemas; com texto e motor respondendo, filtra `id IN [ids]` com todos os
+    demais filtros e visibilidade (`approved`/`createdBy`); `sort=relevance` ou omitido usa a ordem
+    do Meilisearch (substituindo pool de 500 + `calculateRelevance`, inclusive com paginação
+    `skip > 500` via `meiliPagination` em `game.repository.ts`); outros `sort` ordenam no Postgres
+    dentro dos IDs; motor `null` → código Postgres atual sem mudança.
+  - `GET /api/games/suggest` (`findPossibleGameDuplicates`): tenta `searchCatalogIds("games", name, { limit: 10 })` primeiro, mantendo fallback Postgres (`fuzzyFallback: true`).
+  - `gamo-app`: debounce de 300 ms em `hooks/useCatalogSearch.ts` (atende `app/add-item/game.tsx`, `app/lists/editor.tsx`, `components/collectionSet/AddCollectionSetItemsModal.tsx` e todos os autocompletes) com limpeza ao apagar abaixo de `minLength`.
+  - Testes: `catalogSearch.meili.test.ts` (11 testes), `search.service.test.ts` e `game.analyzeGameForManualRegistration.test.ts` atualizados; suíte inteira do `gamo-api` passou (**683/683 arquivos, 7.682 testes**, `tsc --noEmit` EXIT 0 com heap 8 GB). No `gamo-app`: Jest `hooks/useCatalogSearch.test.tsx` (5/5 PASS) e `tsc --noEmit` EXIT 0.
+  - `/test-coverage-review`: sem bloqueadores (cobertura de ordem Meilisearch, paginação > 500, interseção de filtros/`ids`, item desaprovado filtrado, lista vazia, fallback `null` no catálogo e no suggest, e debounce/cancelamento no app).
+  - Placar `search:score` (66 queries, incluindo `"transfer pack"`, `"rumble pack"`, `"expansion pack"` conferidos em `gamo_staging`) antes × depois no staging (`teste1@staging.gamo.games`):
+
+    | Modo | Métrica | Antes (1c off) | Depois (1c on, `a257daf1`) | Delta |
+    |---|---|---|---|---|
+    | `global` | Top 1 / Top 5 | 57/66 (86,4%) / 63/66 (95,5%) | **57/66 (86,4%) / 63/66 (95,5%)** | 0 / 0 |
+    | `global` | Latência média | 113 ms | **68 ms** | −45 ms |
+    | `catalog` | Top 1 / Top 5 | **8/66 (12,1%) / 19/66 (28,8%)** | **57/66 (86,4%) / 63/66 (95,5%)** | **+49 / +44** |
+    | `catalog` | Games (T1 / T5) | 1/42 / 5/42 | **35/42 / 40/42** | +34 / +35 |
+    | `catalog` | Consoles (T1 / T5) | 7/15 / 12/15 | **14/15 / 15/15** | +7 / +3 |
+    | `catalog` | Accessories (T1 / T5) | 0/9 / 2/9 | **8/9 / 8/9** | +8 / +6 |
+    | `catalog` | Latência média | 194 ms | 202 ms (1 outlier: `fifa 98` 8.304 ms) | +8 ms |
+
+  - Conferência manual no staging (`a257daf1`, publicado com `./staging.sh api`):
+    - `GET /api/games?search=zelda+ocarian&perPage=5` → `the-legend-of-zelda-ocarina-of-time` em 1º.
+    - `GET /api/consoles?search=slim+playstation+2&perPage=5` → `ps2-slim` em 1º.
+    - `GET /api/accessories?search=transfer+pack&perPage=5` → `n64-transfer-pak` em 1º.
+    - `GET /api/games/suggest?name=zelda+ocarian` → `the-legend-of-zelda-ocarina-of-time` em 1º.
+  - Commits locais (sem push):
+    - `gamo-api`: `d2855b9e` (`feat(busca): integrar Meilisearch no catálogo e no suggest de jogos (#346)`), `a257daf1` (`feat(busca): adicionar acessórios ao placar e modo catalog no search:score (#346)`).
+    - `gamo-app`: `bfa816f` (`feat(busca): adicionar debounce de 300ms no useCatalogSearch (#346)`).
+
 ### Etapa 3 — Anúncios e pessoas (média)
 
 1. Índice `listings`: só anúncio ativo e visível; título, item, plataforma, estado, preço, moeda,
