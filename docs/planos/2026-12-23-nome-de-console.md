@@ -267,3 +267,13 @@ Nunca usar " - " entre console e variante.
   atividades rodando num Postgres de verdade.
 - Etapa 2 (gamo-admin 77cf163): devolvida — prévia usava `Console.nickname` (apelido interno) e
   as listas do admin não recebiam `displayName` da API.
+- 2026-12-23 — Etapa 3 (gamo-web) no ar: 33d6bd20 + f043cd08 (teste de evento com variante não
+  genérica). Correção da API no mesmo dia (6c5c2c69): o detalhe `GET /consoles/:slug` não devolvia
+  `displayName`/`hasOwnName` e a página mostrava "PlayStation 1 PS One".
+- 2026-12-23 — Etapa 4 (gamo-app) commitada e enviada: ef0e485 (iniciada pelo Copilot, terminada
+  pelo Claude). Falta o OTA. Acrescentado `utils/consoleFamilySubtitle.ts` (subtítulo com o console
+  e detecção da variante genérica pela regra, não por lista fixa).
+- Acompanhamento: (1) a regra só reconhece letras a-z/0-9 — variante em outro alfabeto (ex.:
+  japonês) vira "vazia" e some; trocar o split por `\p{L}\p{N}` nos 3 espelhos. (2) No web,
+  `ConsoleVariantsSiblings` ainda detecta a genérica por lista fixa e mostra o nome completo; alinhar
+  com o app (nome curto, genérica pela regra).
