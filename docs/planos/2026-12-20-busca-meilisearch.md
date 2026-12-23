@@ -461,7 +461,7 @@ de hardware falhou (a seguinte passou). Correção: staging parado, serviço ren
   - Catálogo de funcionalidades: ficha **#224** ("Busca (Meilisearch) — monitoramento e controle") criada via `node tools/gamo-admin.mjs features create`.
   - Suíte inteira do `gamo-api` passou (**684/684 arquivos, 7.691 testes**), `tsc --noEmit` EXIT 0, `eslint` EXIT 0.
   - Fix pós-conferência no staging: `GET /api/admin/search-engine/status` acusou `WorkerTask.lastError` inexistente no schema Prisma (o campo real é `error`). Corrigido em `searchEngine.admin.service.ts` (`4a6b7289`), revalidado com `tsc --noEmit` EXIT 0 e suíte inteira (**685/685 arquivos, 7.697 testes**).
-  - Staging publicado: `admin-staging` (`2e64e86`, bundle `index-BL0yOiVF.js`) e `api-staging` (`fff78577`; a republicação com `fc8e9429` que inclui o fix `4a6b7289` será validada/concluída na retomada).
+  - Staging publicado: `admin-staging` (`2e64e86`, bundle `index-BL0yOiVF.js`, HTTP 200 conferido) e `api-staging` (`fff78577`, container saudável; `search-staging` saudável). A republicação do `api-staging` com `820a5283` (que inclui o fix `4a6b7289` e a Etapa 1d `fc8e9429`) ficou pendente porque o Docker Desktop não subiu após reinício do servidor (ver pendências abaixo).
   - Commits locais (sem push):
     - `gamo-api`: `8d7791cf` (`feat(busca): monitoramento, métricas diárias, interruptor e rotas admin do Meilisearch (#346)`), `fff78577` (`docs(busca): documentar Etapa 4 no mapa da API e README de deploy (#346)`), `4a6b7289` (`fix(busca): usar campo error de WorkerTask no status do Meilisearch (#346)`).
     - `gamo-admin`: `2e64e86` (`feat(dashboard): card Busca (Meilisearch) com monitoramento, reindex e interruptor (#346)`).
@@ -480,6 +480,14 @@ de hardware falhou (a seguinte passou). Correção: staging parado, serviço ren
 ## Pendências para o Mateus (noite de 2026-12-22)
 
 - **B6 — Central de avisos para alerta vermelho do Meilisearch:** a central "Para conferir" (`triageInbox.service.ts`) hoje é exclusiva para itens de triagem de catálogo (`game`/`hardware`/`platform` em `*AiReview`) e não suporta avisos operacionais/infraestrutura. Seguindo a regra do pedido, não foi criado e-mail novo e o alerta ficou apenas no card vermelho do Dashboard. Se quiser ver quedas do Meilisearch também na central, vale criar uma seção/tabela de alertas operacionais lá.
+- **Publicação final de `820a5283` no staging e conferência manual das Partes B e C:** o build `./staging.sh api` de `fc8e9429` foi interrompido por reinício do ambiente e, ao retomar, o serviço `com.docker.service` estava `Stopped` (`Manual`) e `Docker Desktop.exe` não permaneceu ativo ao ser iniciado em background (sem acesso gráfico/elevação). O `api-staging` continua saudável em `fff78577`, `search-staging` saudável e `admin-staging` no ar em `2e64e86` (`index-BL0yOiVF.js`, HTTP 200). Ao acordar, com o Docker Desktop aberto:
+  1. Rodar `./staging.sh api` (publica `820a5283`, com o fix `4a6b7289` + Etapa 1d `fc8e9429`);
+  2. Conferir no `admin-staging` (logado como `SUPER_ADMIN`): `GET /api/admin/search-engine/status` (HTTP 200) e o card **"Busca (Meilisearch)"** em Dashboard → Infraestrutura;
+  3. Conferir no `staging` (logado como `teste1@staging.gamo.games`):
+     - `GET /api/market?search=borderlnds+2` (erro de digitação) e `GET /api/market?search=2+half+life` (ordem invertida);
+     - `GET /api/public/profile/teste-1/games?search=grand+teft+auto+5`;
+     - `GET /api/public/profile/teste-1/games/platforms-summary?search=tomb+raidr`;
+     - `GET /api/user-games/mine?search=tomb+raidr`.
 
 ### Etapa 3 — Anúncios e pessoas (média)
 
