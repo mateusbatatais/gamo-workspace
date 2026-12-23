@@ -447,6 +447,40 @@ de hardware falhou (a seguinte passou). Correção: staging parado, serviço ren
     - `gamo-api`: `d2855b9e` (`feat(busca): integrar Meilisearch no catálogo e no suggest de jogos (#346)`), `a257daf1` (`feat(busca): adicionar acessórios ao placar e modo catalog no search:score (#346)`).
     - `gamo-app`: `bfa816f` (`feat(busca): adicionar debounce de 300ms no useCatalogSearch (#346)`).
 
+**Andamento da Etapa 4 (2026-12-22/23, execução autônoma noturna, sem push):**
+- Implementado e validado:
+  - Banco/migration (`20261223120000_search_engine_monitoring`, fora da lista `catalog` do `seed-staging.sql`):
+    - `SearchEngineSnapshot` (retratos periódicos de saúde/versão/docs/disco/fila/falhas 24h, retenção 30 dias);
+    - `SearchEngineDaily` (ok, motivos de fallback `timeout`/`error`/`circuitOpen`/`authError`, `circuitOpens`, `latencySumMs`, `latencyMaxMs`);
+    - `SearchSyncState.lastCheckedAt` (atualizado mesmo sem jogos alterados, evitando falso alerta na madrugada).
+  - `import-worker`: tarefa `search-stats-snapshot` enfileirada a cada 15 min em `searchIndex.cron.ts` (`searchIndex.stats.ts`, único processo com `MEILI_MASTER_KEY`; grava `healthy=false` quando fora do ar e apaga snapshots > 30 dias).
+  - API: `searchEngineMetrics.service.ts` (contadores em memória + janela móvel de 60 min + flush 60 s via `scheduleInterval` em `app.ts`), integrado em `searchIndex.query.ts`.
+  - Interruptor: `searchEngineConfig.service.ts` (`SystemSettings.searchEngine` = `meili` | `postgres`, cache 30 s, trava geral `SEARCH_ENGINE=postgres` no env sempre vence).
+  - Rotas admin em `/api/admin/search-engine`: `GET /status` (admin; calcula `alert.isRed` nas 5 regras), `POST /reindex` e `PUT /mode` (só `SUPER_ADMIN`, mesma `dedupeKey` do cron e Auditoria).
+  - `gamo-admin`: card `SearchEngineCard.tsx` integrado em `pages/dashboard/SystemStatusSection.tsx` (status, versão, modo efetivo, texto fixo `"limite 512 MB / 1 CPU"`, docs, disco, fila, última sync, % quedas hoje/7d/1h, latência, gráficos 30d de disco e % queda, ações `SUPER_ADMIN` com `<Dialog>` MUI sem `window.confirm`). Commit `2e64e86` (`SearchEngineCard.test.tsx` 4/4, `tsc -p tsconfig.app.json` e `eslint` EXIT 0).
+  - Catálogo de funcionalidades: ficha **#224** ("Busca (Meilisearch) — monitoramento e controle") criada via `node tools/gamo-admin.mjs features create`.
+  - Suíte inteira do `gamo-api` passou (**684/684 arquivos, 7.691 testes**), `tsc --noEmit` EXIT 0, `eslint` EXIT 0.
+  - Fix pós-conferência no staging: `GET /api/admin/search-engine/status` acusou `WorkerTask.lastError` inexistente no schema Prisma (o campo real é `error`). Corrigido em `searchEngine.admin.service.ts` (`4a6b7289`), revalidado com `tsc --noEmit` EXIT 0 e suíte inteira (**685/685 arquivos, 7.697 testes**).
+  - Staging publicado: `admin-staging` (`2e64e86`, bundle `index-BL0yOiVF.js`) e `api-staging` (`fff78577`; a republicação com `fc8e9429` que inclui o fix `4a6b7289` será validada/concluída na retomada).
+  - Commits locais (sem push):
+    - `gamo-api`: `8d7791cf` (`feat(busca): monitoramento, métricas diárias, interruptor e rotas admin do Meilisearch (#346)`), `fff78577` (`docs(busca): documentar Etapa 4 no mapa da API e README de deploy (#346)`), `4a6b7289` (`fix(busca): usar campo error de WorkerTask no status do Meilisearch (#346)`).
+    - `gamo-admin`: `2e64e86` (`feat(dashboard): card Busca (Meilisearch) com monitoramento, reindex e interruptor (#346)`).
+
+**Andamento da Etapa 1d (2026-12-22/23, execução autônoma noturna, sem push):**
+- Implementado e validado:
+  - `market.repository.ts`: `resolveMarketCatalogSearchIds(search, itemTypes)` consulta `searchCatalogIds(..., { limit: 1000 })` em paralelo apenas para os tipos pedidos (`GAME`, `CONSOLE`, `ACCESSORY`), substituindo busca textual em `fetchUserGames`/`Consoles`/`Accessories` e `countUserGames`/`Consoles`/`Accessories` (`UserConsole.consoleVariantId` obrigatório; `UserAccessory.accessoryId` nullable → `OR` com `variant.accessoryId`). **Kits e serviços permanecem 100% no Postgres.**
+  - `publicProfile.repository.ts` (`getUserGamesPublic`, `getUserConsolesPublic`, `getUserAccessoriesPublic`) e `publicProfile.service.ts` (`listUserGamesPlatformsSummary`): mesma troca por IDs do catálogo; vazio retorna `{ items: [], total: 0 }` / `{ items: [] }`; motor `null` → código Postgres atual.
+  - Rotas `/mine` (`userGame.repository.ts`, `userConsole.repository.ts`, `userAccessory.repository.ts`): mesma troca por IDs do catálogo com fallback Postgres quando `null`.
+  - Testes: `src/modules/search/__tests__/stage1d.meili.test.ts` (6 testes cobrindo `market`, `publicProfile`, resumo de plataformas, `/mine`, kits/serviços no Postgres, lista vazia e fallback `null`). Suíte inteira do `gamo-api`: **685/685 arquivos, 7.697 testes PASS**, `tsc --noEmit` EXIT 0, `eslint` EXIT 0.
+  - `/lgpd-review`: **sem achados bloqueantes** — nenhum anúncio, coleção ou dado pessoal vai para o índice do Meilisearch (somente IDs do catálogo retornados; filtros de privacidade, bloqueio, moderação e status continuam no Postgres). `SearchEngineSnapshot` e `SearchEngineDaily` não guardam dado pessoal nem texto buscado e ficaram fora da lista `catalog` de `deploy/staging/seed-staging.sql`.
+  - `/test-coverage-review`: **sem achados bloqueantes**.
+  - Commits locais (sem push):
+    - `gamo-api`: `fc8e9429` (`feat(busca): integrar IDs do Meilisearch no marketplace, perfis e rotas /mine (#346)`).
+
+## Pendências para o Mateus (noite de 2026-12-22)
+
+- **B6 — Central de avisos para alerta vermelho do Meilisearch:** a central "Para conferir" (`triageInbox.service.ts`) hoje é exclusiva para itens de triagem de catálogo (`game`/`hardware`/`platform` em `*AiReview`) e não suporta avisos operacionais/infraestrutura. Seguindo a regra do pedido, não foi criado e-mail novo e o alerta ficou apenas no card vermelho do Dashboard. Se quiser ver quedas do Meilisearch também na central, vale criar uma seção/tabela de alertas operacionais lá.
+
 ### Etapa 3 — Anúncios e pessoas (média)
 
 1. Índice `listings`: só anúncio ativo e visível; título, item, plataforma, estado, preço, moeda,
