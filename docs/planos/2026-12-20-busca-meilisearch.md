@@ -461,7 +461,10 @@ de hardware falhou (a seguinte passou). Correção: staging parado, serviço ren
   - Catálogo de funcionalidades: ficha **#224** ("Busca (Meilisearch) — monitoramento e controle") criada via `node tools/gamo-admin.mjs features create`.
   - Suíte inteira do `gamo-api` passou (**684/684 arquivos, 7.691 testes**), `tsc --noEmit` EXIT 0, `eslint` EXIT 0.
   - Fix pós-conferência no staging: `GET /api/admin/search-engine/status` acusou `WorkerTask.lastError` inexistente no schema Prisma (o campo real é `error`). Corrigido em `searchEngine.admin.service.ts` (`4a6b7289`), revalidado com `tsc --noEmit` EXIT 0 e suíte inteira (**685/685 arquivos, 7.697 testes**).
-  - Staging publicado: `admin-staging` (`2e64e86`, bundle `index-BL0yOiVF.js`, HTTP 200 conferido) e `api-staging` (`fff78577`, container saudável; `search-staging` saudável). A republicação do `api-staging` com `820a5283` (que inclui o fix `4a6b7289` e a Etapa 1d `fc8e9429`) ficou pendente porque o Docker Desktop não subiu após reinício do servidor (ver pendências abaixo).
+  - Staging publicado: `admin-staging` (`2e64e86`, bundle `index-BL0yOiVF.js`, HTTP 200 conferido) e `api-staging` (`4f12f1ac`, `healthy`, com o fix `4a6b7289`, Etapa 1d `fc8e9429` e correções `698df11d` + `4f12f1ac`; `search-staging` `healthy`).
+  - Conferência manual no staging (2026-12-23, `4f12f1ac`, `SUPER_ADMIN` em `gamo_staging`):
+    - `GET /api/admin/search-engine/status` → **HTTP 200**, `configured: true`, `envMode: "meili"`, `effectiveMode: "meili"`, `containerLimitLabel: "limite 512 MB / 1 CPU"`, `syncState` (`games: 229065`, `hardware: 2582`, sem erro), `pendingTasksCount: 0`, `failedTasksCount: 0`. `alert.isRed: true` com motivos esperados no staging (sem `import-worker` e `DISABLE_BACKGROUND_JOBS=true`).
+    - `https://admin-staging.gamo.games/` → **HTTP 200** com bundle `index-BL0yOiVF.js`.
   - Commits locais (sem push):
     - `gamo-api`: `8d7791cf` (`feat(busca): monitoramento, métricas diárias, interruptor e rotas admin do Meilisearch (#346)`), `fff78577` (`docs(busca): documentar Etapa 4 no mapa da API e README de deploy (#346)`), `4a6b7289` (`fix(busca): usar campo error de WorkerTask no status do Meilisearch (#346)`).
     - `gamo-admin`: `2e64e86` (`feat(dashboard): card Busca (Meilisearch) com monitoramento, reindex e interruptor (#346)`).
@@ -492,18 +495,18 @@ de hardware falhou (a seguinte passou). Correção: staging parado, serviço ren
   - Rodada 2: **47 ms** (TOP 1; média geral 58 ms; Top 1: 57/66, Top 5: 63/66).
   - Rodada 3: **44 ms** (TOP 1; média geral 52 ms; Top 1: 57/66, Top 5: 63/66).
   - Conclusão: bem abaixo de 1 s nas 3 rodadas; os 8.304 ms da rodada noturna foram um outlier isolado, sem necessidade de investigar plano SQL.
+- **4. Conferência manual no staging (`4f12f1ac`, conta `teste1@staging.gamo.games`):**
+  - `GET /api/market?search=borderlnds+2` → **HTTP 200**, `total: 2` (`Borderlands 2`, `Borderlands 2`).
+  - `GET /api/market?search=2+half+life` → **HTTP 200**, `total: 2` (`Half-Life`, `Half-Life 2` — `Half-Life` casa `"2"` por plataforma).
+  - `GET /api/public/profile/teste-1/games?search=tomb+raidr` → **HTTP 200**, `total: 1`.
+  - `GET /api/public/profile/teste-1/games?search=grand+theft+auto+5` → **HTTP 200**, `total: 1` (sinônimo `5 = v`).
+  - `GET /api/public/profile/teste-1/games/platforms-summary?search=tomb+raidr` → **HTTP 200**, `count: 1` (`PlayStation 3`).
+  - `GET /api/user-games/mine?search=tomb+raidr` → **HTTP 200**, `total: 1` (`Tomb Raider`).
+  - Nota de comportamento esperado de `matchAll: true`: `grand teft auto 5` deu `total: 0` em filtros (`matchAll: true`, tanto no perfil quanto em `/api/games?sort=name-asc`) porque `"teft"` tem 4 letras (abaixo do mínimo padrão de 5 letras para 1 erro de digitação no Meilisearch), enquanto `/api/games?search=grand+teft+auto+5` (padrão `"last"`) retorna `Grand Theft Auto V` em 1º (`total: 407`).
 
 ## Pendências para o Mateus (noite de 2026-12-22)
 
 - **B6 — Central de avisos para alerta vermelho do Meilisearch:** a central "Para conferir" (`triageInbox.service.ts`) hoje é exclusiva para itens de triagem de catálogo (`game`/`hardware`/`platform` em `*AiReview`) e não suporta avisos operacionais/infraestrutura. Seguindo a regra do pedido, não foi criado e-mail novo e o alerta ficou apenas no card vermelho do Dashboard. Se quiser ver quedas do Meilisearch também na central, vale criar uma seção/tabela de alertas operacionais lá.
-- **Publicação final de `4f12f1ac` no staging e conferência manual das Partes B e C:** o build `./staging.sh api` de `fc8e9429` foi interrompido por reinício do ambiente e, ao retomar, o serviço `com.docker.service` estava `Stopped` (`Manual`) e `Docker Desktop.exe` não permaneceu ativo ao ser iniciado em background (sem acesso gráfico/elevação). O `api-staging` continua saudável em `fff78577`, `search-staging` saudável e `admin-staging` no ar em `2e64e86` (`index-BL0yOiVF.js`, HTTP 200). Ao acordar, com o Docker Desktop aberto:
-  1. Rodar `./staging.sh api` (publica `4f12f1ac`, com o fix `4a6b7289` + Etapa 1d `fc8e9429` + correções da revisão `698df11d` e `4f12f1ac`);
-  2. Conferir no `admin-staging` (logado como `SUPER_ADMIN`): `GET /api/admin/search-engine/status` (HTTP 200) e o card **"Busca (Meilisearch)"** em Dashboard → Infraestrutura;
-  3. Conferir no `staging` (logado como `teste1@staging.gamo.games`):
-     - `GET /api/market?search=borderlnds+2` (erro de digitação) e `GET /api/market?search=2+half+life` (ordem invertida);
-     - `GET /api/public/profile/teste-1/games?search=grand+teft+auto+5`;
-     - `GET /api/public/profile/teste-1/games/platforms-summary?search=tomb+raidr`;
-     - `GET /api/user-games/mine?search=tomb+raidr`.
 
 ### Etapa 3 — Anúncios e pessoas (média)
 
