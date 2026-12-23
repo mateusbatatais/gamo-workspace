@@ -755,3 +755,52 @@ Para medir o pico de um build: `docker stats` do `buildx_buildkit_gamo-limited0`
     contenção paralela re-rodados isolados: 47/47).
 - **Catálogo de funcionalidades:** ficha `#1` ("Busca global") atualizada com `webPath: "/busca"`.
 
+### Andamento do Prompt 10 — Pendências menores da busca (2026-12-23)
+
+- **Commits locais (sem push, com hooks passando):**
+  - `gamo-api`: `d7914435` — `fix(busca): oculta anuncios de vendedor banido ou em shadowban para terceiros (#363)`
+    (`activeListingSellerWhere` compartilhado em `market.repository.ts`, `search.service.ts` e
+    `auction.repository.ts`, com `optionalAuthMiddleware` em `GET /api/auctions` para que o próprio
+    dono continue vendo seus itens; `SUPER_ADMIN` segue visível; `deletedAt: null` sempre exigido;
+    `gamo_api_map.md` atualizado).
+  - `gamo-web`: `a9af6128` — `feat(busca): exibe 1000+ no teto dos chips de catalogo e soma com + em Tudo (#363)`
+    (`CATALOG_COUNT_CAP = 1000`, `formatSearchChipCount` e `SearchChips.tsx`).
+  - `gamo-app`: `6dd0dbb` — `feat(busca): exibe 1000+ no teto dos chips de catalogo e soma com + em Tudo (#363)`
+    (`CATALOG_COUNT_CAP = 1000`, `formatSearchChipCount` e `GlobalSearchModal.tsx`).
+  - `gamo-admin`: `2c4484b` — `feat(busca): exibe aviso vermelho do Meilisearch na central de triagem (#346)`
+    (`SearchEngineAlertBanner.tsx` no topo de `AiTriagePanel.tsx`, só quando `configured && alert.isRed`,
+    linkando `/#search-engine-card`; `gamo_admin_map.md` atualizado).
+- **Suítes inteiras + `tsc` + `eslint`:**
+  - `gamo-api`: `689 passed | 2 skipped (691)` arquivos / `7.757 passed | 4 skipped (7.761)` testes.
+  - `gamo-web`: `447 passed (447)` arquivos / `2.745 passed (2.745)` testes.
+  - `gamo-app`: `404 passed (404)` suítes / `2.808 passed (2.808)` testes.
+  - `gamo-admin`: `84 passed (84)` arquivos / `328 passed (328)` testes (`eslint` 0 erros/0 avisos).
+- **Revisões do Item 1:**
+  - `/lgpd-review` e `/test-coverage-review`: achado crítico (`blockedFilter`/TDZ em
+    `buildMarketplaceWheres`) e achado alto (`optionalAuthMiddleware` ausente em `GET /api/auctions`)
+    corrigidos antes do commit, além de `moderationVisibility.test.ts`.
+  - Follow-ups médios opcionais (fora do escopo do Prompt 10): aplicar `activeListingSellerWhere`
+    nas rotas de detalhe de leilão (`getAuctionById`, `getAuctionByItem`, `getAuctionBidHistory`) e
+    adicionar `Cache-Control: private, no-store` nas listagens com auth opcional (`/api/auctions`,
+    `/api/market`, `/api/market/map`, `/api/search`).
+- **Conferência no staging (`./staging.sh api web admin`):**
+  - **Cenário 1 — vendedor banido/shadowban (`gamo_staging`, `teste-2` id `253`, anúncio `16` `Half-Life 2`):**
+    - Baseline (`blocked=false, shadowbannedAt=null`): `anon`, `teste-1` e `teste-2` veem o anúncio
+      (`market_has_teste2=true`, `search_has_teste2=true`, `search_market_count=1`).
+    - `blocked = true`: oculto para `anon` e `teste-1` (`market_has_teste2=false`,
+      `search_market_count=0`, `search_has_teste2=false`) e visível para o próprio `teste-2`
+      (`market_has_teste2=true`, `search_market_count=1`, `search_has_teste2=true`).
+    - `shadowbannedAt = NOW()` (`blocked = false`): mesmo resultado — oculto para `anon` e
+      `teste-1`, visível para `teste-2`.
+    - Estado restaurado (`blocked=false, shadowbannedAt=null`) e baseline revalidado.
+  - **Cenário 2 — `"mega drive"` no teto do Meilisearch:**
+    - API `GET /api/search?q=mega%20drive`: `counts = {"marketplace":0,"games":1000,"consoles":7,"accessories":99,"users":0}`.
+    - Navegador (`https://staging.gamo.games/pt/busca?q=mega+drive`): chips exibem `Tudo 1106+`,
+      `À venda 0`, `Jogos 1000+`, `Consoles 7`, `Acessórios 99`, `Pessoas 0`.
+  - **Cenário 3 — aviso vermelho na central de triagem (`admin-staging`):**
+    - `GET /api/admin/search-engine/status` no staging retornou `HTTP 200`, `configured: true`,
+      `alert.isRed: true` (4 motivos, pois o staging não roda os crons de retrato/sync); bundle
+      `2c4484b` publicado no ar; testes de componente (`SearchEngineAlertBanner.test.tsx` e
+      `AiTriagePanel.test.tsx`) cobrem exibição no vermelho e ocultação no verde/não configurado.
+
+
