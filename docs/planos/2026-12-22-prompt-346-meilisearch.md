@@ -229,112 +229,156 @@ que o Mateus precisa fazer para ligar em produção.
 
 ---
 
-## Prompt 5 — Etapa 1c: páginas de catálogo e todos os autocompletes (revisado 2026-12-22, após a Etapa 2)
+## Prompt da noite (2026-12-22) — Etapas 1c, 4 e 1d em sequência, sem o Mateus
+
+Substitui os Prompts 5 e 6 separados: o Mateus foi dormir e pediu para o Antigravity avançar o
+máximo possível.
 
 ```
-Monorepo Gamo. Leia AGENTS.md da raiz, gamo-api/AGENTS.md, gamo-app/AGENTS.md, gamo-web/AGENTS.md
-e o plano docs/planos/2026-12-20-busca-meilisearch.md inteiro ("Mapa das buscas", "Andamento da
-Etapa 1b", "Andamento da Etapa 2" e o "Incidente 2026-12-22"). Português nos comentários/docs,
-inglês no código. Nunca use `any`. Nunca pule hooks do git. Commit seletivo (nunca git add -A:
-há arquivos de outras conversas). Não faça push. Antes de CADA commit na API rode a suíte
-INTEIRA (pnpm test) e `npx tsc --noEmit`; no app, `npx tsc --noEmit` e os testes Jest afetados.
+Monorepo Gamo. O MATEUS ESTÁ DORMINDO: trabalhe sozinho a noite inteira e avance o máximo que
+conseguir nas três partes abaixo, NA ORDEM (A → B → C). Não pare para perguntar. Se algo travar
+(dúvida de produto, teste que não passa depois de 3 tentativas, ferramenta fora do ar), registre
+no plano na seção "Pendências para o Mateus (noite de 2026-12-22)" com o que tentou, e siga para
+o próximo item ou para a próxima parte. Ao fim de CADA parte, atualize o plano e faça commit,
+para nada se perder se a sessão cair.
 
-Situação: o motor central `searchCatalogIds` (gamo-api/src/modules/searchIndex/searchIndex.query.ts)
-já atende a barra de busca do topo em produção (SEARCH_ENGINE=meili), com sinônimos (tabela
-SearchSynonym). Consoles e acessórios já são buscados separados no índice `hardware` (filtro
-`kind`). Fallback: o motor devolve null (desligado, lento > 300 ms, disjuntor aberto, erro) e o
-chamador usa o código de hoje.
+Leia antes: AGENTS.md da raiz, gamo-api/AGENTS.md, gamo-app/AGENTS.md, gamo-web/AGENTS.md,
+gamo-admin/AGENTS.md e o plano docs/planos/2026-12-20-busca-meilisearch.md inteiro ("Mapa das
+buscas", "Andamento da Etapa 1b", "Andamento da Etapa 2" e o "Incidente 2026-12-22").
 
-Problema real que esta etapa resolve: ao adicionar acessório, "transfer pack" não acha o
-"Transfer Pak" (a tela usa GET /api/accessories, ainda Postgres com palavra exata). No
-Meilisearch já acha (também "rumble pack" e "expansion pack").
+Regras (valem a noite toda):
+- Português nos comentários/docs, inglês no código. Nunca use `any`. Nunca pule hooks do git.
+- Commit seletivo (nunca git add -A: há arquivos de outras conversas). Commits pequenos, em
+  português, com "(#346)". NÃO FAÇA PUSH em nenhum repo.
+- Antes de CADA commit na API: suíte INTEIRA (pnpm test) e `npx tsc --noEmit`. No app:
+  `npx tsc --noEmit` + testes Jest afetados. No admin: testes rodando a partir de `C:\` com C
+  maiúsculo (de `c:\` o vi.mock falha), `npx tsc --noEmit -p tsconfig.app.json` e eslint.
+- PRODUÇÃO É SÓ LEITURA: não mexa em /opt/gamo (fora de /opt/gamo/staging), não reinicie
+  container de produção, não grave no banco de produção, não rode reindex em produção.
+- NUNCA teste contra api.gamo.games ou www.gamo.games em sequência: a proteção contra robôs
+  bloqueia o IP do PC do Mateus por 24 h (aconteceu em 2026-12-22). Produção só de dentro da
+  VPS e só leitura.
+- Staging: Docker Desktop já está ligado no PC. `./staging.sh api` (ou web/admin) publica só o
+  que está commitado. O Meilisearch do staging é o serviço `search-staging`; NUNCA crie serviço
+  no staging com nome igual a um da produção. Placar `pnpm search:score` com token da conta
+  teste1@staging.gamo.games (login feito NA VPS com STAGING_PASSWORD de
+  /opt/gamo/staging/.env, sem imprimir senha nem token). Nunca imprima arquivos *.env.
+- Nada de IA paga (Gemini) em lote. Não mexa no gamo-city.
+- NÃO comece a Etapa 3 (busca de pessoas): precisa de decisão do Mateus e revisão LGPD.
 
-Tarefa: Etapa 1c da #346 — as rotas de catálogo com texto passam a usar `searchCatalogIds`.
-Elas atendem as páginas de catálogo e TODOS os autocompletes de jogo/console/acessório do site e
-do app (adicionar à coleção, kits, listas, checklists, importações, onboarding, filtro de console
-do marketplace).
+======================================================================
+PARTE A — Etapa 1c: páginas de catálogo e todos os autocompletes
+======================================================================
+Situação: o motor `searchCatalogIds` (gamo-api/src/modules/searchIndex/searchIndex.query.ts) já
+atende a barra do topo em produção, com sinônimos (tabela SearchSynonym); consoles e acessórios
+já saem separados do índice `hardware` (filtro `kind`). Motor devolve null (desligado, lento,
+disjuntor, erro) → o chamador usa o código de hoje.
+Problema real: ao adicionar acessório, "transfer pack" não acha o "Transfer Pak" (a tela usa
+GET /api/accessories, ainda Postgres com palavra exata). No Meilisearch já acha.
 
-1. GET /api/games?search= (game.service.ts getGames / game.repository.ts listGamesWithCount),
-   GET /api/consoles?search= (console.repository.ts) e GET /api/accessories?search=
-   (accessory.repository.ts listAccessories e o count):
-   - motor respondendo: pedir até 1.000 IDs (aumente MAX_SEARCH_LIMIT do motor só o necessário e
-     explique); o WHERE vira `id in [ids]` + TODOS os outros filtros de hoje (plataforma, gênero,
-     aprovado, tipo de acessório, console…); total = count do Postgres com o mesmo WHERE;
-   - ordenação: sort=relevance (ou sem sort, quando há texto) usa a ordem do Meilisearch e
-     substitui o "pool de 500 + calculateRelevance" em memória; os outros sorts (nome, data,
-     popular) continuam iguais, só que dentro dos IDs encontrados;
-   - paginação depois de filtrar, como hoje;
-   - motor devolveu null → código de hoje, sem nenhuma mudança de comportamento;
-   - leia as rotas antes: confira o que cada uma devolve hoje (formato da resposta, campos,
-     variações de console vs. console) e mantenha a resposta idêntica.
-2. GET /api/games/suggest (checagem de duplicado ao cadastrar jogo, hoje com pg_trgm): usar o
-   motor primeiro; null → código de hoje.
-3. gamo-app: os autocompletes que pedem à API a cada tecla (app/add-item/game.tsx,
-   app/lists/editor.tsx, components/collectionSet/AddCollectionSetItemsModal.tsx, via
-   hooks/useCatalogSearch.ts) passam a esperar 300 ms (debounce no hook, igual ao web). Confira
-   antes se já não existe debounce em algum deles. Sem arquivo de teste dentro de gamo-app/app/.
-4. Testes Vitest na API: para cada rota, com motor (ordem preservada no sort relevance, filtros
-   aplicados sobre os IDs, total certo, paginação, item desaprovado que ainda está no índice não
-   aparece) e sem motor (igual a hoje). Teste do debounce no app (Jest).
-5. Placar: acrescente a queries.ts "transfer pack", "rumble pack" e "expansion pack" no grupo
-   accessories (confira os slugs no banco gamo_staging, SÓ LEITURA; não invente slug). Hoje o
-   placar mede só /api/search; crie no script um modo que mede também GET /api/accessories,
-   /api/consoles e /api/games com search (SEARCH_SCORE_ROUTE=catalog, por exemplo) e rode os dois.
-6. Staging (Docker Desktop precisa estar ligado no PC para o ./staging.sh):
-   - O Meilisearch do staging é o serviço `search-staging` (/opt/gamo/staging). NUNCA crie
-     serviço no staging com nome igual a um da produção (incidente de 2026-12-22 no plano).
-   - `./staging.sh api` publica só o que está commitado.
-   - Confira à mão no staging: catálogo de jogos com "zelda ocarian", catálogo de consoles com
-     "slim playstation 2", adicionar acessório com "transfer pack", autocomplete de adicionar
-     jogo. Anote no plano.
-   - Placar com token da conta teste1@staging.gamo.games: login feito NA VPS com a senha de
-     STAGING_PASSWORD em /opt/gamo/staging/.env, sem imprimir senha nem token.
-   - NUNCA teste contra api.gamo.games ou www.gamo.games em sequência: a proteção contra robôs
-     bloqueia o IP do PC do Mateus por 24 h (aconteceu em 2026-12-22). Produção só de dentro da
-     VPS, se precisar.
-7. Rode /test-coverage-review. Docs: plano (Etapa 1c, placar), gamo-api/gamo_api_map.md e o mapa
-   do app (gamo-app/gamo_app_feature_map.md).
+A1. GET /api/games?search= (game.service.ts getGames / game.repository.ts listGamesWithCount),
+    GET /api/consoles?search= (console.repository.ts) e GET /api/accessories?search=
+    (accessory.repository.ts listAccessories e o count):
+    - motor respondendo: até 1.000 IDs (aumente MAX_SEARCH_LIMIT só o necessário); WHERE vira
+      `id in [ids]` + TODOS os outros filtros de hoje; total = count do Postgres com o mesmo WHERE;
+    - sort=relevance (ou sem sort com texto) usa a ordem do Meilisearch e substitui o "pool de
+      500 + calculateRelevance"; os outros sorts continuam, dentro dos IDs encontrados;
+    - paginação depois de filtrar; motor null → código de hoje, sem mudança;
+    - leia as rotas antes e mantenha a resposta idêntica (formato, campos).
+A2. GET /api/games/suggest (checagem de duplicado ao cadastrar jogo): motor primeiro; null →
+    código de hoje.
+A3. gamo-app: app/add-item/game.tsx, app/lists/editor.tsx e
+    components/collectionSet/AddCollectionSetItemsModal.tsx (via hooks/useCatalogSearch.ts)
+    passam a esperar 300 ms (debounce no hook). Confira antes se já existe. Sem arquivo de teste
+    dentro de gamo-app/app/.
+A4. Testes Vitest por rota, com motor (ordem, filtros sobre os IDs, total, paginação, item
+    desaprovado ainda no índice não aparece) e sem motor (igual a hoje). Jest do debounce.
+A5. Placar: acrescente "transfer pack", "rumble pack", "expansion pack" (grupo accessories; slugs
+    conferidos em gamo_staging SÓ LEITURA). Crie no script um modo que mede também as rotas de
+    catálogo (SEARCH_SCORE_ROUTE=catalog) e rode os dois modos antes e depois.
+A6. Staging: publique e confira à mão: catálogo de jogos "zelda ocarian", consoles "slim
+    playstation 2", adicionar acessório "transfer pack", autocomplete de adicionar jogo.
+A7. /test-coverage-review. Docs: plano (Etapa 1c, placar), gamo_api_map.md,
+    gamo-app/gamo_app_feature_map.md. Commit.
 
-Commits pequenos, mensagem em português com "(#346)". Ao final: commits, placar antes/depois
-(busca do topo e catálogo), o que conferiu no staging e as ações do Mateus (push; o app precisa
-de OTA para o debounce).
-```
+======================================================================
+PARTE B — Etapa 4: card "Busca (Meilisearch)" no admin, para o Mateus controlar
+======================================================================
+O Meilisearch roda na nossa VPS (sem cota paga). Os limites são: container com 512 MB de RAM e
+1 CPU, disco da VPS, fila de tarefas. O Mateus quer ver uso, saúde e poder agir sem SSH.
+A API NÃO tem a chave mestra (só MEILI_SEARCH_KEY, que só busca) e assim deve continuar.
 
----
+B1. Retrato periódico (no import-worker, que tem a chave mestra): tarefa
+    `search-stats-snapshot` enfileirada a cada 15 min pelo searchIndex.cron.ts. Lê GET /health,
+    /version, /stats (databaseSize, usedDatabaseSize, numberOfDocuments e isIndexing por índice)
+    e /tasks (enfileiradas/processando; falhas nas últimas 24 h). Grava em tabela nova
+    `SearchEngineSnapshot` (takenAt, healthy, version, databaseSize, usedDatabaseSize, gamesDocs,
+    hardwareDocs, enqueuedTasks, failedTasks24h). Sem dado pessoal; faxina > 30 dias. Fora da
+    lista catalog do seed do staging. Se o Meilisearch não responder, grava healthy=false.
+B2. Contadores da API (em memória, descarregados a cada 60 s como o SearchUsage, com
+    scheduleInterval): por dia, quantas consultas o motor respondeu, quantas caíram para o
+    Postgres (por motivo: timeout, erro, disjuntor aberto, chave recusada), quantas vezes o
+    disjuntor abriu e tempo médio/máximo de resposta do Meilisearch. Tabela `SearchEngineDaily`.
+    Isso teria mostrado o incidente de hoje (metade das buscas com `invalid_api_key`).
+B3. Interruptor no admin: hoje ligar/desligar exige editar SEARCH_ENGINE no api.env pela SSH.
+    Acrescente em SystemSettings (ou na tabela de config já usada pelo admin para isso; procure o
+    padrão existente) um valor "searchEngine" = meili | postgres, lido com cache curto (30 s).
+    O env SEARCH_ENGINE continua sendo a trava geral: env=postgres → sempre postgres; env=meili →
+    vale o do admin. Só SUPER_ADMIN muda, com Auditoria.
+B4. Rotas admin: GET /api/admin/search-engine/status (último retrato, série de 30 dias,
+    contadores diários, SearchSyncState com última sincronização/último reindex/último erro,
+    tarefas search-* pendentes e falhas, modo atual efetivo). POST para reindexar jogos ou
+    hardware (só SUPER_ADMIN, Auditoria, enfileira com a mesma dedupeKey do cron) e PUT do
+    interruptor.
+B5. gamo-admin: card "Busca (Meilisearch)" na seção de status do sistema do dashboard
+    (pages/dashboard/SystemStatusSection.tsx; siga o padrão dos cards de lá) com:
+    no ar/fora; versão; documentos de jogos e hardware; disco usado; fila; última sincronização;
+    % de buscas que caíram para o banco hoje e nos últimos 7 dias; gráfico de 30 dias (disco e
+    % de queda para o banco); botões Reindexar e o interruptor (só SUPER_ADMIN, com confirmação
+    em diálogo do MUI, nunca window.confirm). Fica VERMELHO quando: fora do ar, último retrato
+    com mais de 30 min, sincronização parada há mais de 10 min, último erro preenchido, ou mais de
+    10% das buscas caindo para o banco na última hora. RAM do container não dá para ler de
+    dentro da API: mostre o texto fixo "limite 512 MB / 1 CPU" e use o card de saúde do servidor
+    que já existe para a RAM da máquina.
+B6. Aviso: quando ficar vermelho, use a central de avisos do admin se já existir (ver plano
+    docs/planos/2026-12-21-triagem-mais-autonomia.md, seção "Notificação"); NÃO crie e-mail novo.
+    Se a central não existir, só o card vermelho, e registre isso nas pendências.
+B7. Testes Vitest (worker grava retrato; healthy=false sem Meilisearch; contadores; trava do
+    env sobre o interruptor; rotas com 403 para ADMIN comum nas ações e Auditoria) e testes do
+    card no admin. /test-coverage-review. Docs: plano (Etapa 4), gamo_api_map.md,
+    gamo-admin/gamo_admin_map.md, gamo-api/deploy/README.md (como desligar pelo admin). Ficha no
+    catálogo de funcionalidades com `node tools/gamo-admin.mjs features ...` se a chave existir;
+    senão, a ficha pronta no resumo. Publique API e admin no staging e confira o card lá.
+    Commit.
 
-## Prompt 6 — Etapa 1d: marketplace, coleções dos perfis e "meus itens"
+======================================================================
+PARTE C — Etapa 1d: marketplace, coleções dos perfis e "meus itens"
+======================================================================
+Busca do marketplace e das coleções usa os IDs do catálogo vindos do motor. NÃO indexar anúncio
+nem coleção no Meilisearch (dado de usuário).
+C1. GET /api/market?search= (market.repository.ts listMarketItems): em fetchUserGames,
+    fetchUserConsoles, fetchUserAccessories e nos counts, trocar a condição de palavras por
+    `gameId in [ids]` / variação ou console nos IDs / `accessoryId in [ids]` (até 1.000 IDs por
+    tipo, 3 consultas em paralelo). Kits e serviços têm texto próprio: continuam no Postgres.
+    Manter as ordens de hoje. Motor null → código de hoje.
+C2. Coleção de um perfil, GET /api/public/profile/:slug/{games,consoles,accessories}?search= e o
+    resumo de plataformas: mesma troca por IDs.
+C3. "Meus itens" para kits, GET /api/user-{games,consoles,accessories}/mine?search=: mesma troca.
+C4. Testes Vitest por rota, com e sem motor; kits/serviços sem mudança.
+C5. Staging: marketplace com erro de digitação e palavras fora de ordem; busca dentro de um
+    perfil de teste.
+C6. /test-coverage-review e /lgpd-review (confirmar que nenhum dado de usuário foi para o índice).
+    Docs: plano (Etapa 1d), gamo_api_map.md. Commit.
 
-```
-Monorepo Gamo. Leia AGENTS.md da raiz, gamo-api/AGENTS.md e o plano
-docs/planos/2026-12-20-busca-meilisearch.md inteiro ("Mapa das buscas", seções 6 a 8).
-Português nos comentários/docs, inglês no código. Nunca use `any`. Nunca pule hooks do git.
-Commit seletivo. Não faça push.
-
-Tarefa: Etapa 1d da #346 — busca do marketplace e das coleções usa os IDs do catálogo vindos do
-motor `searchCatalogIds`. NÃO indexar anúncio nem coleção no Meilisearch (dado de usuário).
-
-1. GET /api/market?search= (market.repository.ts listMarketItems): em fetchUserGames,
-   fetchUserConsoles, fetchUserAccessories e nos counts correspondentes, trocar a condição de
-   palavras por `gameId in [ids]` / `variantId in [ids] OR consoleId in [...]` /
-   `accessoryId in [ids]` (até 1.000 IDs por tipo, 3 consultas ao motor em paralelo).
-   Kits (fetchKits) e serviços (fetchServiceListings) têm texto próprio (nome, título,
-   descrição): continuam no Postgres. Ordenação com texto: manter as ordens de hoje (o
-   marketplace não tem "relevância"; se tiver, usar a posição do item do catálogo nos IDs).
-   Motor null → código de hoje.
-2. Coleção de um perfil, GET /api/public/profile/:slug/{games,consoles,accessories}?search= e o
-   resumo de plataformas (publicProfile.repository.ts / publicProfile.service.ts): mesma troca
-   por IDs. Hoje jogos usam a frase inteira e não usam nomes alternativos; passa a ter os dois.
-3. "Meus itens" para kits, GET /api/user-{games,consoles,accessories}/mine?search=
-   (findMyReusable* nos repositórios userGame/userConsole/userAccessory): mesma troca.
-4. Testes Vitest: cada rota com motor (filtra pelos IDs, mantém os outros filtros, contagem certa,
-   kits/serviços sem mudança) e sem motor (igual a hoje).
-5. Staging: `./staging.sh api`, conferir à mão o marketplace do staging com erro de digitação e
-   palavras fora de ordem, e a busca dentro de um perfil de teste. Anotar no plano.
-6. Rode /test-coverage-review e /lgpd-review (confirmar que nenhum dado de usuário foi para o
-   índice). Docs: plano (Etapa 1d), gamo_api_map.md.
-
-Commits pequenos, mensagem em português com "(#346)". Ao final: commits, o que conferiu no
-staging e ações do Mateus.
+======================================================================
+NO FIM (ou quando a sessão estiver acabando)
+======================================================================
+Atualize o plano com o andamento e escreva o resumo final para o Mateus: o que ficou pronto em
+cada parte, commits por repo (sem push), placar antes/depois, o que conferiu no staging, as
+pendências, e as ações dele em ordem:
+- push dos repos;
+- a OTA do app (debounce);
+- qualquer passo manual na VPS de produção.
 ```
 
 ---
