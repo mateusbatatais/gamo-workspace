@@ -1,0 +1,498 @@
+# Plano — Busca com motor de busca (Meilisearch) (#346)
+
+Data: 2026-12-20. Executor: Claude (ou Antigravity/Copilot por etapa). Revisão: Claude.
+
+## Situação (2026-12-22)
+
+**RETOMADO em 2026-12-22.** Decisão 1: Meilisearch. Decisão 2 (Mateus, 2026-12-22): **todas as
+buscas do site e do app**, começando pelas mais usadas — barra do topo, marketplace e
+autocompletes de jogo/console/acessório; pessoas por último. Desenho: o Meilisearch traduz texto
+em IDs do catálogo e cada busca filtra no Postgres por esses IDs (ver "Mapa das buscas").
+Execução pelo Antigravity com os prompts de `docs/planos/2026-12-22-prompt-346-meilisearch.md`
+(4 → 8), um por conversa; o Claude revisa antes do push.
+Etapas -1 e 0 **em produção** (2026-12-22; placar base 60/60 registrado na Etapa 0). Etapa 1a
+**revisada e aprovada** (2026-12-22, com as correções de heartbeat, marca d'água com id, atraso de
+commit, compose e staging sem worker); medida no staging: 229.065 jogos + 2.582 hardware em 57 s,
+pico de 209 MB no Meilisearch, swap sem mudança.
+**Etapa 1a EM PRODUÇÃO (2026-12-22 ~18h):** gamo-api até `9c8c3cd3` (inclui `84e31158`: alias marca
+o jogo fora de transação, em melhor esforço, porque a transação quebrava testes de outros
+módulos). Serviço `search` no ar em `/opt/gamo` (backups `*.bak-20261222-*-meili` do `.env`,
+`api.env` e compose); `MEILI_MASTER_KEY` no `.env` (só `search` e `import-worker`), `MEILI_URL` e
+`MEILI_SEARCH_KEY` no `api.env` (a API ainda não usa: `SEARCH_ENGINE` não definido = postgres).
+Reindex: 228.377 jogos + 2.606 hardware; incremental rodando a cada minuto; Meilisearch ~210 MB,
+4,7 GB livres, swap estável. **Etapa 1b EM PRODUÇÃO desde 2026-12-22 ~23h UTC** (código no deploy `91624ca2`; `SEARCH_ENGINE=meili` no `api.env`, backup `api.env.bak-*-meili-on`, API trocada sem queda; desligar: `SEARCH_ENGINE=postgres` + `bash swap.sh api`). Medida no staging antes:
+motor central `searchCatalogIds`, integração no `searchGlobal`, `kit.service` mantido no Postgres,
+contador `SearchUsage` nas 10 rotas + aba "Uso" no admin; placar 60/60 subiu de **25/60 → 41/60
+no Top 1** e **30/60 → 45/60 no Top 5** (latência média **171 ms → 51 ms**); `search` do staging
+permanece ligado até o fim da Etapa 6. Teste direto no índice: "zelda ocarian", "holow knight", "crash
+bandicot" acham o jogo certo (1–21 ms). Limites vistos: "dualsok 4" (2 erros numa palavra de 7
+letras) fica para os sinônimos; no índice `hardware`, "slim playstation 2" traz acessórios na
+frente da variação — a busca deve filtrar por `kind`. Tarefa: #346.
+
+## Mapa das buscas (levantado em 2026-12-22)
+
+Todas as buscas por texto do site e do app, agrupadas pela rota da API. "IDs" = passa a usar os
+IDs do catálogo vindos do Meilisearch (filtro no Postgres); "fica" = continua no Postgres.
+
+| # | Rota | Quem usa | Como busca hoje | Etapa |
+|---|---|---|---|---|
+| 1 | `GET /api/search?q=` (`searchGlobal`) | barra do topo (site e app), menções e grupos no app | jogos por palavra + alias; consoles, acessórios e anúncios pela frase inteira | 1b |
+| 2 | `GET /api/games?search=` (+ `/games/suggest`) | catálogo de jogos e ~15 autocompletes (adicionar à coleção, kits, listas, checklists, importações, onboarding, duplicado ao cadastrar) | palavra + alias; relevância em memória sobre 500 linhas | 1c |
+| 3 | `GET /api/consoles?search=` | catálogo, adicionar console, filtro de console do marketplace, importação, checklists | palavra por palavra | 1c |
+| 4 | `GET /api/accessories?search=` | catálogo, adicionar acessório, importação, checklists | palavra por palavra | 1c |
+| 5 | `GET /api/market?search=` | marketplace (site e app, busca salva) | palavra por palavra, sem alias | 1d (kits/serviços ficam) |
+| 6 | `GET /api/public/profile/:slug/{games,consoles,accessories}?search=` | busca dentro da coleção/vendas/desejos de um perfil | jogos pela frase inteira, sem alias | 1d |
+| 7 | `GET /api/user-*/mine?search=` | "meus itens" ao montar kit | frase inteira | 1d |
+| 8 | `GET /api/user/search`, `/collectors?search=` | menções, convites, grupos, privacidade, página de colecionadores | frase inteira em apelido/slug | 3 |
+| — | grupos, listas, fórum/comentários, eventos, troféus, "meus anúncios", crews, lojas | — | frase inteira | fica |
+
+Achados: o app pede à API a cada tecla em `add-item/game`, `lists/editor` e
+`AddCollectionSetItemsModal` (sem espera; vira 300 ms na 1c). Não há log de acesso nem
+`pg_stat_statements` em produção: para saber o uso real, a Etapa 1b cria o contador `SearchUsage`
+por rota (aba "Uso" no admin).
+
+## Revisão de 2026-12-22 (muda partes do plano abaixo)
+
+Conferido no código do gamo-api em 2026-12-22:
+
+1. **Etapa -1 não foi feita**: `deploy/buildkitd.toml` e os workflows continuam com o builder de
+   5 GB parado segurando memória. Primeiro passo: parar o builder ao fim de cada deploy, dentro
+   da trava entre repos.
+2. **Sem `SearchOutbox`.** Há 19+ arquivos que escrevem em `Game` (admin, IGDB, triagem, mescla,
+   importação) e um `UPDATE` cru em `gamePopularity.service.ts`; uma fila preenchida "pelos
+   services" deixaria buracos. No lugar:
+   - jogos por **marca d'água em `Game.updatedAt`** (o único dos modelos do índice que tem
+     `updatedAt`), lote a cada 60 s no import-worker pela fila `workerTasks`;
+   - `GameAlias` não tem `updatedAt`: quem cria/apaga alias (`gameAlias.service.ts`,
+     `gameMerge.ts`, `gameTriageUndo.ts`) toca o `updatedAt` do jogo; o `UPDATE` cru da
+     popularidade passa a gravar `"updatedAt" = now()`;
+   - hardware (333 variações + 2.293 acessórios): reindexação completa a cada 15 min;
+   - apagados/mesclados: reindexação completa diária às 04:30 em índice novo + troca de índices.
+3. **O Meilisearch devolve só IDs**; a API carrega as linhas do Postgres com os mesmos filtros de
+   hoje e mantém a ordem. Item desaprovado/apagado que ainda está no índice some sozinho, a
+   resposta de `/search` fica idêntica e o índice não precisa de imagem nem de dado exibido.
+4. **Disjuntor** além do tempo limite de 300 ms: 5 falhas seguidas → 30 s direto no Postgres.
+5. **`kit.service.ts` fica no Postgres**: ele pega o 1º resultado de `searchGlobal` sozinho para
+   montar kit; tolerância a erro de digitação ali escolheria item errado sem ninguém ver.
+6. **Etapa 0 e LGPD**: só grava falta quando jogos, consoles e acessórios voltam vazios; descarta
+   texto com cara de e-mail, telefone ou CPF (gente busca pessoas); nada de usuário/IP.
+7. **Typo em números desligado** (se a versão escolhida permitir), para "FIFA 98" não achar
+   "FIFA 99". `description` fora do índice (ruído e tamanho).
+8. Etapa 1 dividida em **1a** (container, índice, sincronização, medição no staging; a busca
+   ainda não usa) e **1b** (searchGlobal usa o Meilisearch com `SEARCH_ENGINE`, placar antes ×
+   depois). A busca do catálogo (`game.repository.ts › listGames`) fica para depois da 1b.
+
+## O que muda para quem usa (explicação curta, para retomar a conversa)
+
+O Meilisearch é um programa gratuito só de busca, num container pequeno na VPS. O banco continua
+sendo a fonte da verdade; o Meilisearch guarda uma cópia resumida do catálogo só para buscar.
+
+| A pessoa digita | Hoje | Com o Meilisearch |
+|---|---|---|
+| "zelda ocarian" (erro de digitação) | nada | Zelda: Ocarina of Time |
+| "ff7" | quase nada | Final Fantasy VII (sinônimo) |
+| "final fantasy 7" | erra o VII | acha (sinônimo de número romano) |
+| "gta sa" | nada | GTA: San Andreas (sinônimo) |
+| "mega drive" ou "genesis" | só um dos nomes | os dois |
+| "playstation 2 slim" × "slim playstation 2" | depende da ordem | igual |
+
+Também: resultados mais bem ordenados (popular na frente quando empata) e resposta em poucos ms.
+Site e app não mudam: continuam chamando `GET /search` da API, que passa a perguntar ao
+Meilisearch e volta para o Postgres se ele cair ou demorar mais de 300 ms.
+
+## Problema
+
+A busca aberta (caixa de busca do site e do app, catálogo, anúncios, pessoas) erra quando a pessoa
+digita diferente do cadastro: erro de digitação ("zelda ocarian"), abreviação ("ff7", "gta sa"),
+número romano ("final fantasy 7" × "VII"), nome regional ("Mega Drive" × "Genesis"), plural e ordem
+das palavras.
+
+## Como é hoje (gamo-api)
+
+- `GET /search` → `src/modules/search/search.service.ts` (`searchGlobal`): 5 consultas em paralelo
+  (jogos, variações de console, acessórios, pessoas, anúncios), todas no Postgres.
+- Jogos: palavra por palavra em `name`/`slug`/`keywords` + `GameAlias` (nomes alternativos do IGDB e
+  do admin), depois uma 2ª tentativa sem os termos de plataforma. **O passo com trigram (tolerância a
+  erro) foi desligado na busca ao digitar** por causa de pico de CPU (memória "Pico de CPU = busca sem
+  índice"). Ou seja: hoje um erro de digitação dá zero resultado.
+- Consoles e acessórios: `contains` na frase inteira (a ordem das palavras importa).
+- Catálogo e importação usam `game.repository.ts`/`game.service.ts` (mesma lógica de palavras).
+- Já existe matéria-prima boa: `GameAlias` (nomes alternativos), `Accessory.aliases`, termos de
+  plataforma (`platformTerms`), popularidade (`Game.isPopular`).
+
+## Proposta: Meilisearch na VPS
+
+Por que ele: tolerância a erro de digitação pronta, sinônimos, filtros, ordem por relevância
++ popularidade, resposta em poucos ms, licença MIT, um container só. Elasticsearch fica de fora
+(Java, 1–2 GB de RAM). Postgres com texto completo (`tsvector`) fica como plano B: não resolve erro
+de digitação sem voltar ao trigram que derrubou a CPU.
+
+**Custo:** zero em dinheiro. Memória: ver "Estudo de capacidade da VPS (2026-12-21)" abaixo — a
+estimativa original (~150–400 MB) foi feita sem saber o tamanho real do catálogo (228 mil jogos).
+Conclusão do estudo: **a VPS aguenta**, desde que o builder do deploy seja reduzido antes (Etapa -1)
+e a indexação do Meilisearch seja limitada (1 núcleo, ~256 MB, reindexação completa só de madrugada).
+
+### Etapa -1 — Abrir espaço na VPS (pequena, 1 sessão; vale com ou sem Meilisearch)
+
+1. Medir o pico de memória do build do **site** (Next.js) no builder `gamo-limited` — o da API já
+   foi medido (~0,5 GB desde 2026-12-21, ver abaixo).
+2. Baixar o teto do builder de 5 GB para ~3 GB (ou o pico medido do site + folga) em
+   `deploy/buildkitd.toml`/criação do builder, e liberar a memória dele ao fim de cada deploy (o
+   builder parado segura ~2 GB). Runbook: `gamo-api/deploy/README.md` › "Runner self-hosted".
+3. Conferir depois: `free -m` (swap em uso deve cair) e `docker stats --no-stream`.
+
+**Andamento (2026-12-22):**
+- Feito: adicionado o passo `Parar o builder` (`if: always()`, sucesso ou falha) ao fim de
+  `gamo-api/.github/workflows/deploy-vps.yml` e `gamo-web/.github/workflows/deploy-vps.yml`. Ele
+  usa `flock -n` em `/opt/gamo/.build.lock` para não parar o builder enquanto o outro repo
+  estiver buildando; se conseguir a trava, mantém o lock durante `docker buildx stop gamo-limited || true`.
+  O cache fica no volume do builder e o próximo build religa sozinho.
+- Documentado em `gamo-api/deploy/README.md` › "Runner self-hosted".
+- Commits (sem push):
+  - `gamo-api`: `10e27d52` (`ci(deploy): parar builder gamo-limited ao fim do job (#346)`) e
+    `0ff6fc78` (`docs(deploy): documentar parada do builder gamo-limited (#346)`)
+  - `gamo-web`: `28b0a9c2` (`ci(deploy): parar builder gamo-limited ao fim do job (#346)`)
+- Medição **antes** na VPS (2026-12-22 ~13:51 BRT, só leitura):
+  - `free -m`: `total 7935 MiB`, `used 4758 MiB`, `free 1392 MiB`, `shared 586 MiB`,
+    `buff/cache 2668 MiB`, **`available 3176 MiB`**; swap: `used 1085 MiB` / `2047 MiB`.
+  - `docker stats --no-stream`: `buildx_buildkit_gamo-limited0` em **`2.056 GiB / 5 GiB`**
+    (41,11%; leitura seguinte: `2.096 GiB`); demais principais: `postgres` 655 MiB, `web`
+    501,8 MiB, `api` 402,1 MiB, `import-worker` 242,9 MiB, `staging-api` 190,7 MiB, `world`
+    134,2 MiB, `staging-web` 93,7 MiB, `staging-world` 78,91 MiB, `caddy` 69,33 MiB, `dozzle`
+    12,7 MiB, `coturn` 11,32 MiB.
+- Pendente (para depois do próximo deploy do site): **medição do pico do build do site (Next.js)**
+  e **redução do teto de 5 GB** (`deploy/buildkitd.toml` e recriação do builder não foram
+  alterados agora). Também falta o push nos dois repos e conferir `free -m` e
+  `docker stats --no-stream` após o deploy.
+
+### Etapa 0 — Medir antes de mexer (pequena, 1 sessão)
+
+1. Tabela `SearchMiss { normalized String @id, count Int, lastAt DateTime }`: a API soma +1 quando
+   `/search` volta vazio (só o texto buscado, normalizado; **sem usuário, sem IP**). Fila em memória
+   gravada a cada minuto para não escrever a cada tecla.
+2. Admin → Catálogo: aba "Buscas sem resultado" (top 100), para alimentar sinônimos e o teste.
+3. Lista de ~60 buscas reais de referência (`gamo-api/src/modules/search/__fixtures__/queries.ts`)
+   com o resultado esperado. Vira o placar: Postgres hoje × Meilisearch depois.
+
+**Andamento (2026-12-22):**
+- Implementado (sem push):
+  - `gamo-api`: tabela `SearchMiss` + migration `20261222143000_search_miss` (fora da lista
+    `catalog` de `deploy/staging/seed-staging.sql`), `searchMiss.service.ts` (fila em memória
+    com teto de 2.000 chaves, descarte LGPD de `@` e 8+ dígitos com ou sem pontuação antes de
+    normalizar, corte em 60 chars, mínimo 3 chars, upsert em lote a cada 60 s via
+    `scheduleInterval`, faxina diária de 90 dias), integração em `searchGlobal` (só quando
+    `games`/`consoles`/`accessories` voltam vazios; `kit.service.ts` passa `{ recordMiss: false }`),
+    rota `GET /api/admin/search-misses?limit=100`, fixture de 60 buscas conferidas no banco de
+    staging e script `pnpm search:score`.
+  - `gamo-admin`: página `Busca do catálogo` (`/catalog-search`) com a aba `"Buscas sem resultado"`
+    (`SearchMissesTab.tsx`), entrada no menu Catálogo e no Ctrl+K, e teste Vitest.
+  - Revisões concluídas: `/lgpd-review` (sem bloqueadores; nota residual baixa para nome civil
+    sem `@`/dígitos) e `/test-coverage-review` (55 testes na API + 80/80 suites no admin).
+- Commits (sem push):
+  - `gamo-api`:
+    - `81af45e0` — `feat(busca): adicionar tabela SearchMiss e fila de buscas sem resultado (#346)`
+    - `ed322bff` — `feat(admin): rota GET /api/admin/search-misses (#346)`
+    - `109d4d06` — `test(busca): testes de SearchMiss, controller, searchGlobal e kit (#346)`
+    - `4fd8dccf` — `feat(busca): fixture de 60 buscas e script search:score (#346)`
+    - `1d34e348` — `docs(api): documentar rotina de buscas sem resultado no mapa (#346)`
+  - `gamo-admin`:
+    - `4f48831` — `feat(catalogo): aba Buscas sem resultado em Busca do catálogo (#346)`
+    - `3afc403` — `docs(admin): documentar aba Buscas sem resultado no mapa (#346)`
+- **Placar parcial no staging (2026-12-22, Postgres hoje, 25/60 executadas):**
+  - `exact`: **13/14 Top 1**, **14/14 Top 5** (`"Donkey Kong Country"` veio em 2º).
+  - `typo`: **0/11 Top 1**, **0/11 Top 5** (`zelda ocarian`, `chrono triger`, `residente evil 4`,
+    `god of war ragnrok`, `holow knight`, `metal ger solid`, `silente hill 2`,
+    `donkey kong contry`, `crash bandicot`, `castlevania sinfony`, `playstaton 5`).
+  - Na 26ª busca anônima (`"dualsok 4"`), o staging respondeu `HTTP 429` (`Retry-After: 86399`)
+    porque `SCRAPING_THRESHOLDS.itemsPerDay.anonymous = 500` (~25 buscas anônimas com
+    `DEFAULT_PER_PAGE = 20`) em `RATE_LIMIT_MODE=enforce`. `scripts/search-score.ts` foi ajustado
+    para nunca dormir mais de 60 s num 429 e interromper com instrução clara.
+- **Placar completo no staging (2026-12-22 ~15:30, Postgres hoje, 60/60, conta `teste1`):**
+  **Top 1: 26/60 (43%) · Top 5: 30/60 (50%)** · latência média 320 ms · 0 erros. Esta é a linha
+  de base para a Etapa 1b.
+
+  | Categoria | Top 1 | Top 5 |
+  |---|---|---|
+  | exact | 13/14 | 14/14 |
+  | typo | 0/12 | 0/12 |
+  | abbreviation | 2/10 | 4/10 |
+  | roman | 3/8 | 4/8 |
+  | regional | 5/6 | 5/6 |
+  | wordOrder | 0/5 | 0/5 |
+  | accentPtEn | 3/5 | 3/5 |
+
+  Leitura: erro de digitação e ordem das palavras dão zero (consoles/acessórios usam a frase
+  inteira); abreviação e número romano dependem dos sinônimos da Etapa 2 ("ff7", "gta 5", "re4",
+  "final fantasy 8", "dark souls 3"). "zelda breath of the wild switch" acha o jogo, mas as
+  edições especiais vêm na frente. Para repetir: logar no staging e rodar
+  `SEARCH_SCORE_TOKEN=<jwt> pnpm search:score` no gamo-api (anônimo trava no 429 da ~25ª busca).
+
+**Etapa -1, medição depois (2026-12-22, deploys da API 18:04Z e do site 18:16Z):** builder parado
+sozinho ao fim dos dois deploys; `available` 3.176 → **5.242 MiB** (+2 GB), swap em uso
+1.085 → 835 MiB. Build do site: amostra de **1,79 GiB** no builder durante o Next.js (pico real
+pode ser um pouco maior; não é amostragem contínua). Redução do teto de 5 GB fica opcional: com o
+builder parado entre deploys, o risco só existe durante um deploy.
+
+### Etapa 1 — Container e índice do catálogo (média)
+
+1. Serviço `search` (imagem oficial `getmeili/meilisearch` com versão fixa) no `docker-compose.yml`,
+   staging primeiro: rede interna (sem porta pública), volume próprio, `MEILI_MASTER_KEY` e
+   `MEILI_ENV=production` no env, limite 1 CPU / 512 MB. Sem backup: o índice é refeito do banco.
+   Limitar a indexação no próprio Meilisearch: `MEILI_MAX_INDEXING_THREADS=1` e
+   `MEILI_MAX_INDEXING_MEMORY=256Mb` (sem isso ele usa os 2 núcleos e disputa com a API).
+   No staging, medir o pico de uma indexação completa dos ~228 mil jogos ANTES da produção; depois
+   do teste, parar o Meilisearch do staging (não deixar dois rodando na mesma VPS).
+2. Índices `games` e `hardware` (variações de console + acessórios). Documento só com dado de
+   catálogo: id, slug, nome, nomes alternativos (`GameAlias`, `aliases`), plataformas, ano, série,
+   capa, aprovado, popularidade. Relevância: palavras → erro → proximidade → exatidão → popularidade.
+3. Sincronização **fora do processo da API** (regra do monorepo): tabela `SearchOutbox { entity, id,
+   op, createdAt }` preenchida pelos services ao criar/editar/aprovar/apagar jogo, alias, console,
+   acessório; o `import-worker` esvazia a fila a cada 10 s em lotes de 500. Reindexação completa por
+   comando (`pnpm search:reindex`), também no worker.
+4. `searchGlobal` e a busca do catálogo consultam o Meilisearch com tempo limite de 300 ms; se ele
+   cair ou demorar, voltam para o Postgres de hoje (o site nunca fica sem busca). Interruptor
+   `SEARCH_ENGINE=meili|postgres` no env para desligar na hora.
+5. Site e app **não mudam** nesta etapa: a resposta de `/search` continua igual.
+
+**Andamento da Etapa 1a (2026-12-22):**
+- Implementado e validado em `gamo-api` (sem push; busca `/search` **ainda NÃO** usa o Meilisearch):
+  - Dependência `meilisearch@0.64.2`; tabela `SearchSyncState` + índice `Game(updatedAt, id)` na
+    migration `20261222160000_search_sync_state` (fora da lista `catalog` de `seed-staging.sql`).
+  - `deploy/docker-compose.yml` e `deploy/staging/docker-compose.yml`: serviço `search` com
+    `getmeili/meilisearch:v1.60.2` (suporta `typoTolerance.disableOnNumbers: true`), sem porta
+    publicada, `MEILI_ENV=production`, `MEILI_NO_ANALYTICS=true`, `MEILI_MAX_INDEXING_THREADS=1`,
+    `MEILI_MAX_INDEXING_MEMORY=256Mb`, `cpus: "1.0"`, `mem_limit: 512m`, healthcheck em `/health`.
+    Staging usa alias `search-staging`, volume `meili_staging_data` e perfil `worker` opcional para
+    `import-worker-staging`. `make-env.sh` remove prefixo `MEILI` para não copiar chave de produção.
+  - Módulo `src/modules/searchIndex/` (`client`, `documents`, `sync`, `cron`):
+    - índice `games` (sem `description`, `disableOnAttributes: ["slug"]`,
+      `disableOnNumbers: true`, ranking com `isPopular:desc` no fim);
+    - índice `hardware` (`cv-<id>` e `acc-<id>`, `disableOnAttributes: ["uid"]`,
+      `disableOnNumbers: true`);
+    - sincronização no `import-worker` via `workerTasks`: jogos incrementais por marca d'água
+      `Game.updatedAt` (60 s, lotes de 500, aprovados → upsert / desaprovados → delete), hardware
+      completo (15 min) e jogos completo diário às 04:30 BRT (`games_tmp` + `swapIndexes`);
+    - `gameAlias.service.ts`, `gameMerge.ts` e `gameTriageUndo.ts` tocam `Game.updatedAt` na mesma
+      transação; `gamePopularity.service.ts` grava `"updatedAt" = now()` no `UPDATE` cru;
+    - scripts `pnpm search:setup` e `pnpm search:reindex [games|hardware]` (enfileira no worker);
+    - `/health` do `import-worker` expõe `search: { meili, lastSyncAt, pendentes }`.
+  - Testes: 8/8 suites (51 testes) passaram (`searchIndex.test.ts` + aliases + merge + undo +
+    popularidade + `backgroundJobs.test.ts`); `eslint` e `tsc --noEmit` limpos.
+  - Docs: `gamo-api/deploy/README.md` e `gamo-api/gamo_api_map.md` atualizados.
+- Commits em `gamo-api` (`master`, sem push):
+  - `096f5c16` — `chore(busca): adicionar cliente meilisearch e tabela SearchSyncState (#346)`
+  - `8fc48103` — `feat(deploy): adicionar serviço search (Meilisearch v1.60.2) nos composes (#346)`
+  - `ed4534c5` — `fix(busca): atualizar Game.updatedAt em aliases e popularidade (#346)`
+  - `dcb3eed5` — `feat(busca): módulo searchIndex, worker, cron, health e scripts CLI (#346)`
+  - `519c190a` — `test(busca): testes do módulo searchIndex e de updatedAt em aliases (#346)`
+  - `c703c99b` — `docs(busca): documentar Meilisearch no README de deploy e mapa da API (#346)`
+- **Correções da revisão do Claude (2026-12-22, commits novos sem amend):**
+  1. `touchWorkerTask(taskId)` em `src/shared/workerTasks.ts` renovando `lockedAt` a cada lote (e após `prepareTempIndex` / antes do swap) nos reindexes de `games` e `hardware`, evitando que tarefas longas (> 10 min) sejam recolhidas como travadas.
+  2. `lastSyncedId Int?` adicionado na mesma migration `20261222160000_search_sync_state` (confirmado na VPS só leitura que não está em `_prisma_migrations` nem em produção `gamo` nem em staging `gamo_staging`). Sincronização incremental persiste e retoma do par `(updatedAt, id)` — testado com 1.200 jogos no mesmo `updatedAt` atravessando 3 execuções.
+  3. Janela de atraso de commit (`updatedAt <= now() - 60 s`) no incremental para evitar pular linhas de transações longas.
+  4. Guardas no incremental: retorna `{ skipped: true }` quando não há estado inicial de `"games"` (`no_initial_state`) e quando há tarefa `search-reindex-games-full` em `RUNNING` (`full_reindex_running`).
+  5. Compose de produção usa `${MEILI_MASTER_KEY:-}` (não trava outros comandos `docker compose`); chave mestra vai só no `environment:` do `import-worker` e do `search`, nunca em `api.env`. README atualizado com a ordem correta.
+  6. Removido `import-worker-staging` do compose do staging; `scripts/search-reindex.ts` ganhou `--direct` para medição via container descartável (`docker compose run --rm` com 1 CPU / 512 MB). Contagem só leitura no banco de staging (2026-12-22): **`WorkerTask` com `status = 'PENDING'` = 0**.
+  - Commits das correções em `gamo-api` (`master`, sem push):
+    - `34ba33ab` — `fix(worker): adicionar touchWorkerTask para heartbeat de tarefas longas (#346)`
+    - `9abf7690` — `fix(busca): marca d'água (updatedAt, id), janela de 60s, guardas e heartbeat no searchIndex (#346)`
+    - `23735b97` — `fix(deploy): chave mestra só no import-worker, --direct no search:reindex e staging sem worker (#346)`
+  - Validação pós-correções: 3/3 suites (26 testes: `workerTasks`, `searchIndex`, `backgroundJobs`), `eslint` e `tsc --noEmit` limpos (exit 0).
+- **Medição no staging (2026-12-22, `gamo-api` `23735b97`, `getmeili/meilisearch:v1.60.2`):**
+  - Publicado no staging via `./staging.sh api`; migration `20261222160000_search_sync_state` aplicada sem erro.
+  - Subido **apenas** `search` (`gamo-staging-search-1`, `cpus: 1.0`, `mem_limit: 512m`, `MEILI_MAX_INDEXING_THREADS=1`, `MEILI_MAX_INDEXING_MEMORY=256Mb`), sem `import-worker` no staging. `MEILI_MASTER_KEY` gerada direto em `/opt/gamo/staging/.env`.
+  - `node dist/scripts/search-setup.js` configurou `games` e `hardware` e criou a chave somente leitura (`gamo-api-search-only`).
+  - `node dist/scripts/search-reindex.js --direct` rodado em container descartável (`--cpus=1.0 --memory=512m`, 8 amostras de `docker stats` + `free -m` a cada ~7 s, `exit_code=0`, `aborted=0`):
+
+    | Métrica | Valor medido |
+    |---|---|
+    | `games` indexados | **229.065** (100% dos `Game` aprovados) em **52,8 s** (`52780 ms`) |
+    | `hardware` indexados | **2.582** (309 variações + 2.273 acessórios aprovados) em **0,9 s** (`915 ms`) |
+    | Tempo total do reindex | **57 s** (`2026-12-22T19:30:52Z` → `19:31:49Z`) |
+    | `search` RAM (antes → pico amostrado → pós-reindex em repouso) | `15,71 MiB` → `182,70 MiB` → **`208,6 MiB / 512 MiB` (40,75%)** |
+    | `search` CPU (pico / repouso) | **93,30%** de 1 núcleo / 0,03% |
+    | `search` OOM / restarts | `OOMKilled=false`, `restarts=0` |
+    | Container `search-reindex --direct` (pico RAM / CPU) | **`216,80 MiB / 512 MiB` (42,35%)** / **25,93%** |
+    | Disco do volume `meili_staging_data` | **`239,0 MiB`** (`games`: `indexSize` 232,8 MiB, `used` 142,8 MiB; `hardware`: `indexSize` 4,4 MiB) |
+    | `free -m` `available` (antes → mínimo na indexação → pós-reindex → pós-parada) | `4374` → **`4122`** (−252 MiB) → `4311` → `4453 MiB` |
+    | `Swap` em uso (antes → máximo → pós-parada) | **`373` → `373` → `373 MiB`** (+0 MiB) |
+
+  - `SearchSyncState` conferido no banco `gamo_staging`: `games` (`lastDocCount=229065`, `lastSyncedAt=2026-12-22 19:30:53.049`, `lastSyncedId=0`, `lastError=NULL`) e `hardware` (`lastDocCount=2582`, `lastSyncedAt=2026-12-22 19:31:46.739`, `lastSyncedId=0`, `lastError=NULL`).
+  - `/indexes/{games,hardware}/stats` retornou `200` com `isIndexing: false` e contagem exata.
+  - **Limpeza feita:** `docker compose stop search` no staging (`gamo-staging-search-1` parado) e arquivos temporários removidos da VPS.
+  - **Conclusão de capacidade:** com 1 CPU / 512 MB e `MEILI_MAX_INDEXING_MEMORY=256Mb`, a indexação completa coube com ampla folga (**208,6 MiB / 512 MiB** no `search`, 0 MiB de swap adicional e 57 s no total). A VPS aguenta sem upgrade de plano.
+
+**Andamento da Etapa 1b (2026-12-22):**
+- Implementado e validado (sem push):
+  - **Motor central** (`gamo-api/src/modules/searchIndex/searchIndex.query.ts`): `searchCatalogIds(kind, query, { limit })` usando `createMeiliSearchClient()` (`MEILI_SEARCH_KEY`), interruptor `SEARCH_ENGINE=meili|postgres` (padrão `postgres`), query `< 2` chars → `null`, timeout de 300 ms via `AbortSignal` e disjuntor (5 falhas seguidas → 30 s direto no Postgres, 1 linha de log ao abrir).
+  - **`searchGlobal` (`GET /api/search`)**: jogos, consoles e acessórios consultam `searchCatalogIds` (`limit: 50`) em paralelo, carregam linhas no Postgres com `id IN [...]` e mesmos filtros (`approved: true`, `console: { approved: true }`), mantendo a ordem do Meilisearch e payload idêntico (5 por grupo). Marketplace usa `gameId` / `consoleVariantId` / `accessoryId IN [...]`. Fallback para o Postgres por grupo; `kit.service.ts` passa `{ recordMiss: false, useMeili: false }`; `SearchMiss` também registra quando o Meilisearch responde vazio.
+  - **Contador `SearchUsage`**: tabela + migration `20261222180000_search_usage` (`day DATE`, `surface`, `count`, sem usuário/IP/texto), fila em memória descarregada a cada 60 s via `scheduleInterval` (`startSearchUsageScheduler` em `app.ts`), ligada nas 10 superfícies (`search`, `games`, `games-suggest`, `consoles`, `accessories`, `market`, `profile-collection`, `mine`, `user-search`, `collectors`) apenas quando o parâmetro de busca vem preenchido. Rota admin `GET /api/admin/search-usage?days=30`.
+  - **`gamo-admin`**: aba **"Uso"** (`SearchUsageTab.tsx`, `?tab=usage`) na página "Busca do catálogo" (`/catalog-search`).
+  - **Validação**: suíte inteira do `gamo-api` passou antes de cada commit (`677/677` → `677/677` → `679/679` arquivos, `7.645` testes), `tsc --noEmit` e `eslint` limpos; `gamo-admin` `81/81` arquivos (`314` testes) e `tsc --noEmit` limpos. `/test-coverage-review`: **sem achados bloqueantes**.
+- Commits locais (sem push):
+  - `gamo-api`:
+    - `ea5aac44` — `feat(busca): motor central searchCatalogIds com timeout e disjuntor (#346)`
+    - `064c376f` — `feat(busca): integrar Meilisearch no searchGlobal mantendo kit no Postgres (#346)`
+    - `f75e5be9` — `feat(busca): contador SearchUsage em memória nas 10 rotas e endpoint admin (#346)`
+    - `ac5a1484` — `docs(busca): documentar Etapa 1b no README de deploy e mapa da API (#346)`
+  - `gamo-admin`:
+    - `ac8fc5f` — `feat(catalogo): aba Uso na página Busca do catálogo (#346)`
+    - `7e81c92` — `docs(admin): documentar aba Uso em Busca do catálogo (#346)`
+- **Placar 60/60 no staging (2026-12-22, `f75e5be9`, conta `teste1@staging.gamo.games`, `search` permanece LIGADO até o fim da Etapa 6):**
+
+  | Métrica | Postgres (`SEARCH_ENGINE=postgres`) | Meilisearch (`SEARCH_ENGINE=meili`) | Delta |
+  |---|---|---|---|
+  | **Top 1 geral** | 25/60 (41,7%) | **41/60 (68,3%)** | **+16** |
+  | **Top 5 geral** | 30/60 (50,0%) | **45/60 (75,0%)** | **+15** |
+  | **Latência média** | 171 ms | **51 ms** | **−120 ms (3,3× mais rápido)** |
+  | `exact` (T1 / T5) | 13/14 / 14/14 | **14/14 / 14/14** | +1 / 0 |
+  | `typo` (T1 / T5) | 0/12 / 0/12 | **8/12 / 10/12** | +8 / +10 |
+  | `abbreviation` (T1 / T5) | 2/10 / 4/10 | 2/10 / 2/10 | 0 / −2 |
+  | `roman` (T1 / T5) | 3/8 / 4/8 | 2/8 / 4/8 | −1 / 0 |
+  | `regional` (T1 / T5) | 4/6 / 5/6 | **5/6 / 5/6** | +1 / 0 |
+  | `wordOrder` (T1 / T5) | 0/5 / 0/5 | **5/5 / 5/5** | +5 / +5 |
+  | `accentPtEn` (T1 / T5) | 3/5 / 3/5 | **5/5 / 5/5** | +2 / +2 |
+  | Grupo `games` (T1 / T5) | 16/40 / 21/40 | **23/40 / 27/40** | +7 / +6 |
+  | Grupo `consoles` (T1 / T5) | 6/14 / 6/14 | **13/14 / 13/14** | +7 / +7 |
+  | Grupo `accessories` (T1 / T5) | 3/6 / 3/6 | **5/6 / 5/6** | +2 / +2 |
+
+  - **Melhoraram no Top 5 (19):** `zelda ocarian` (→T1), `chrono triger` (→T1), `residente evil 4` (→T1), `god of war ragnrok` (→T1), `holow knight` (→T1), `silente hill 2` (→T1), `donkey kong contry` (→T1), `crash bandicot` (→T2), `castlevania sinfony` (→T3), `playstaton 5` (→T1), `ps2 slim` (→T1), `gba sp` (→T1), `playstation 2 slim` (→T1), `slim playstation 2` (→T1), `switch oled` (→T1), `oled switch` (→T1), `memory card ps2` (→T1), `zelda breath of the wild switch` (→T1), `joy-con switch` (→T1). Subiram para Top 1 (2): `Donkey Kong Country` (T2→T1), `sekiro` (T2→T1).
+  - **Pioraram — saíram do Top 5 (4, todas `abbreviation/games`):** `gta sa` (T2→MISS), `gta vice city` (T1→MISS), `mk3` (T1→MISS), `sotn` (T2→MISS). **Caiu de Top 1 mantendo Top 5 (1):** `final fantasy 7` (T1→T3).
+  - **Causa confirmada no banco `gamo_staging`:** os 4 jogos têm `keywords = {}` e `0` aliases; `sotn` está no `slug` (`castlevania-sotn`, fora de `searchableAttributes` na Etapa 1a), enquanto `gta sa`, `gta vice city` e `mk3` só casavam no Postgres via `Game.description` (excluída do Meilisearch na Etapa 1a por ruído/tamanho). Todos são alvo direto da **Etapa 2 (Sinônimos)** (e avaliar incluir `slug` em `searchableAttributes` com typo desligado).
+  - Nota: `SearchUsage` no `gamo_staging` ficou com 0 linhas porque `api-staging` roda com `DISABLE_BACKGROUND_JOBS=true` (o flush de 60 s não dispara no staging).
+
+### Etapa 2 — Sinônimos (pequena)
+
+1. Tabela `SearchSynonym` + tela no admin (Catálogo → Sinônimos): grupos como
+   `ff = final fantasy`, `gta`, `sa = san andreas`, `re = resident evil`, `mk = mortal kombat`,
+   `mega drive = genesis`, `snes = super nintendo`, `ps1 = psx = playstation`, e números romanos
+   `2 = ii … 10 = x`. Salvar no admin manda para o Meilisearch na hora.
+2. Lista inicial vem das "Buscas sem resultado" da Etapa 0.
+
+### Etapa 3 — Anúncios e pessoas (média)
+
+1. Índice `listings`: só anúncio ativo e visível; título, item, plataforma, estado, preço, moeda,
+   cidade/UF, apelido do vendedor. **Sem** endereço, telefone, e-mail, CPF. Filtros: plataforma,
+   estado, faixa de preço, UF.
+2. Índice `users`: só apelido, nome público, foto e nível; fora quem pediu exclusão, está banido ou
+   em shadowban. Bloqueios são por quem busca: filtro `ownerId NOT IN [...]` na consulta.
+3. Sai do índice na hora em: exclusão de conta, anonimização, banimento, anúncio vendido/pausado.
+4. `/lgpd-review` obrigatório nesta etapa.
+
+### Etapa 4 — Admin e operação (pequena)
+
+Card no admin → Sistema: Meilisearch no ar, tamanho dos índices, fila pendente, botão "Reindexar".
+Documentar no `deploy/README.md` e no `gamo_api_map.md`.
+
+## Decisões para o Mateus
+
+1. **Meilisearch** (recomendado) ou ficar no Postgres com texto completo?
+2. **Começar pelo catálogo** (jogos + consoles + acessórios, Etapas 0–2) e deixar anúncios/pessoas
+   para depois? (recomendado: é onde está a maior parte dos erros e não tem dado pessoal)
+3. ~~**Memória da VPS:** reduzir o builder do deploy ou ir para um plano com mais RAM antes?~~
+   **Respondida no estudo de 2026-12-21:** reduzir o builder (Etapa -1); plano maior só se o teste no
+   staging mostrar indexação bem acima de 512 MB.
+
+## Regras
+
+- Português nos comentários/docs, inglês no código; sem `any`; testes Vitest para a fila, o
+  fallback para o Postgres (Meilisearch fora e lento) e o placar de buscas.
+- Staging primeiro (`./staging.sh api`), produção só com ok. Commits seletivos, sem push.
+- Nada de reindexação pesada dentro da API; nada de IA paga.
+
+## Estudo de capacidade da VPS (2026-12-21)
+
+Feito para responder "a VPS aguenta ou fica arriscado?". Medido na produção em 2026-12-21 ~08:20
+(horário de Brasília), com tudo no ar (produção + staging), sem build rodando.
+
+### Memória e máquina
+
+VPS Hostinger KVM 2: **7,7 GB de RAM, 2 CPUs**, swap de 2 GB (`/swapfile`), disco 96 GB (67 GB
+livres). `free -m`: 4,4 GB usados, **3,5 GB disponíveis**, **980 MB de swap em uso** (sinal de que a
+máquina já passou aperto — os builds de 2026-12-20/21).
+
+`docker stats --no-stream` (uso / limite):
+
+| Container | Memória | Limite |
+|---|---|---|
+| `buildx_buildkit_gamo-limited0` (builder do deploy, **parado**) | **2,05 GB** | 5 GB |
+| `postgres` | 618 MB | sem limite |
+| `api` | 457 MB | sem limite |
+| `web` | 294 MB | sem limite |
+| `import-worker` | 220 MB | 512 MB |
+| `world` | 155 MB | 768 MB |
+| `caddy` | 58 MB | sem limite |
+| staging (`api`/`world`/`web`) | 54 + 85 + 18 MB | 768/384/768 MB |
+| `coturn`, `dozzle` | 16 + 10 MB | — |
+
+O maior consumidor é o **builder do deploy**, mesmo parado: cresce a cada build e não devolve a
+memória. Durante um build pode ir a 5 GB. Foi isso (não o tráfego) que derrubou os deploys da API.
+
+### Os builds que estouraram (contexto)
+
+- 2026-12-20: `tsc` completo no build da imagem da API usou ~3,6 GB → VPS sem memória, exit 137,
+  runner da API caiu.
+- 2026-12-21 06:40: `tsc --noCheck` (tentativa de correção) ainda usou **3,8 GB** (medido localmente
+  com `--extendedDiagnostics`: 1 milhão de linhas de definições, a maior parte do client do Prisma) →
+  "JavaScript heap out of memory" com limite de 2,5 GB. Produção não caiu (build quebra antes da troca).
+- Correção (gamo-api 02a99c55, em prod 2026-12-21 07:08): `build:docker` = `scripts/transpile-build.mjs`
+  (`ts.transpileModule` arquivo por arquivo): **~0,5 GB e ~20 s**, JS idêntico byte a byte ao do tsc
+  (1.711 `.js`; 10 `.json` com o mesmo conteúdo). Checagem de tipos ficou só no pre-push.
+- Ainda NÃO medido: o build do site (Next.js), que é hoje o que mais pede ao builder.
+
+### Tamanho do que vai para o índice (produção, 2026-12-21)
+
+| Tabela | Linhas |
+|---|---|
+| `Game` | **228.400** |
+| `GameAlias` | 11.065 |
+| `ConsoleVariant` | 333 |
+| `Accessory` | 2.293 |
+
+O plano original falava em "catálogo" sem número; 228 mil jogos é bem mais do que a estimativa
+de ~150–400 MB supunha.
+
+### Quanto o Meilisearch pediria
+
+- **Busca:** leve — ~200–500 MB residentes para esse catálogo, CPU quase zero, poucos ms por busca.
+  O banco dele é mapeado em memória (LMDB); parte do "uso" é cache de página que o kernel devolve.
+- **Indexação:** é o pico. Indexar os 228 mil de uma vez usa muita CPU e memória; sem limite ocupa os
+  2 núcleos (mesmo tipo de problema da planilha de 2026-10-22). Controle: limite do container
+  (512 MB / 1 CPU), `MEILI_MAX_INDEXING_THREADS=1`, `MEILI_MAX_INDEXING_MEMORY=256Mb`, reindexação
+  completa só de madrugada (02h–05h, menor uso; atenção ao reinício automático do SO às 03:00 quando
+  há atualização pendente). No dia a dia só entram as poucas mudanças do catálogo pela `SearchOutbox`.
+- Disco: índice de alguns GB no máximo; há 67 GB livres.
+
+### Conclusão e ordem recomendada
+
+1. **Etapa -1** (reduzir o builder) antes de tudo — é o risco real, com ou sem Meilisearch.
+2. **Etapa 0** (buscas sem resultado): custo de memória zero e mostra o tamanho do problema.
+3. **Etapa 1 no staging** com os limites acima, medindo o pico da indexação completa; se passar
+   bem de 512 MB ou travar a máquina, reavaliar (aí sim plano com mais RAM). Parar o do staging depois.
+4. **Produção** com o fallback para o Postgres (timeout de 300 ms + `SEARCH_ENGINE=postgres`).
+
+Sem o passo 1, a soma (builder até 5 GB + Meilisearch indexando + produção) pode esgotar a memória
+durante um deploy. Com o passo 1, **não precisa de plano maior de VPS agora**.
+
+### Como repetir as medições
+
+```bash
+ssh -i ~/.ssh/gamo_staging_rsa deploy@179.198.100.200 'free -m; swapon --show; nproc; df -h /;
+  docker stats --no-stream --format "{{.Name}}\t{{.MemUsage}}\t{{.CPUPerc}}" | sort -k2 -h'
+# tamanho do catálogo (o usuário do banco NÃO é postgres; </dev/null por causa do exec)
+cd /opt/gamo && docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At \
+  -c "select count(*) from \"Game\""' </dev/null
+```
+
+Para medir o pico de um build: `docker stats` do `buildx_buildkit_gamo-limited0` durante o job, ou
+`--extendedDiagnostics` localmente para o TypeScript.
+
+## Como retomar
+
+1. Responder as decisões em aberto ("Decisões para o Mateus": 1 e 2; a 3 já foi respondida).
+   Recomendação registrada: Meilisearch, começando só pelo catálogo (Etapas 0–2).
+2. Refazer as medições de "Como repetir as medições": o catálogo cresce e a memória livre muda.
+3. Seguir a ordem da "Conclusão": Etapa -1 (builder) → Etapa 0 → Etapa 1 no staging → produção.
+   A Etapa -1 e a Etapa 0 valem a pena mesmo se o Meilisearch for descartado.
+4. Mover a #346 para "Fazendo" e comentar na tarefa o que foi decidido.
+
