@@ -256,3 +256,14 @@ Nunca usar " - " entre console e variante.
   System).
 - "Dismac (Atari 2600 clone)": variante pt "dismac VJ-8900" e en "dismac VJ-9000" (minúscula e
   modelo diferente entre idiomas) — confirmar o modelo certo antes de corrigir.
+
+## Andamento
+
+- 2026-12-23 — Etapa 1 (gamo-api) no ar: commits c3a1af35, b17739cd, 5794d3d2 (push 1c13adba).
+  Conferido no banco de produção: as 13 variantes com `hasOwnName = true` são as esperadas
+  (PS One, PS one Combo, PocketStation, PlayStation TV, Mark III, Samsung Gam*Boy, SC-3000,
+  TurboGrafx-16, Haitai Vistar 16, Panasonic Q, SNES Classic Edition, X Mega Game Fun, Digiplay);
+  nomes corrigidos (Virtual Boy, Wii U, DESR 7000, Sup Game Box en). Staging: filtro, feed e
+  atividades rodando num Postgres de verdade.
+- Etapa 2 (gamo-admin 77cf163): devolvida — prévia usava `Console.nickname` (apelido interno) e
+  as listas do admin não recebiam `displayName` da API.
