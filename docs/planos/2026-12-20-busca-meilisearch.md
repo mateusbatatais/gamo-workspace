@@ -477,11 +477,27 @@ de hardware falhou (a seguinte passou). Correção: staging parado, serviço ren
   - Commits locais (sem push):
     - `gamo-api`: `fc8e9429` (`feat(busca): integrar IDs do Meilisearch no marketplace, perfis e rotas /mine (#346)`).
 
+**Correções da revisão (2026-12-23, sem push):**
+- **1. `matchingStrategy: "all"` nos usos de filtro (`gamo-api`: `698df11d`):**
+  - `SearchCatalogIdsOptions` em `searchIndex.query.ts` ganhou `matchAll?: boolean` (envia `matchingStrategy: "all"` ao Meilisearch mantendo erros de digitação e sinônimos; omitido no padrão `"last"`).
+  - Aplicado `matchAll: true` em `market.repository.ts` (`resolveMarketCatalogSearchIds`), `publicProfile.service.ts`, `publicProfile.repository.ts`, `/mine` (`userGame`, `userConsole`, `userAccessory`) e nos catálogos (`game.repository.ts`, `console.service.ts`, `accessory.service.ts`) quando `sort` existe e é diferente de `"relevance"`.
+  - Mantido o padrão `"last"` em `searchGlobal`, catálogo por relevância/omitido e checagem de duplicado (`findPossibleGameDuplicates`).
+  - Validação: `tsc --noEmit` EXIT 0, `eslint` EXIT 0, `685/685` arquivos unitários (`7.712` testes PASS; único erro foi `stories.active.db.test.ts` porque o Postgres local `127.0.0.1:5432` está desligado com Docker Desktop parado).
+- **2. Itens não aprovados não somem (`gamo-api`: `4f12f1ac`):**
+  - No marketplace (`fetch*` e `count*` de jogos, consoles e acessórios), perfil público (e resumo de plataformas), rotas `/mine` e `searchMarketplace`, a busca por IDs do Meilisearch passou a fazer `OR` com o critério antigo do Postgres restrito a não aprovados (`Game.approved = false`, `ConsoleVariant`/`Console` — mais `Skin` no perfil — e `Accessory`/`AccessoryVariant`/`variant.accessory`). Com 0 IDs vindos do Meilisearch, roda apenas o ramo de não aprovados (guardando `words.length === 0` para nunca gerar `{ AND: [] }`).
+  - No catálogo (`listGamesWithCount`, `listConsoleVariantsByMeiliOrder`, `listAccessoriesByMeiliOrder`) e em `findPossibleGameDuplicates`, quando há `userId`, itens não aprovados criados pelo próprio usuário entram no `OR` e são preservados na ordenação mesmo com 0 IDs. Em `console.service.ts`, `filters.ids` passou a ser mantido junto com `meiliIds`.
+  - Validação: `tsc --noEmit` EXIT 0, `eslint` EXIT 0, `685/685` arquivos unitários (`7.716` testes PASS; único erro foi `stories.active.db.test.ts` sem Postgres local).
+- **3. Latência de `"fifa 98"` no staging (3 rodadas seguidas, `SEARCH_SCORE_ROUTE=catalog`, 66 queries):**
+  - Rodada 1: **53 ms** (TOP 1; média geral 122 ms; Top 1: 56/66, Top 5: 62/66).
+  - Rodada 2: **47 ms** (TOP 1; média geral 58 ms; Top 1: 57/66, Top 5: 63/66).
+  - Rodada 3: **44 ms** (TOP 1; média geral 52 ms; Top 1: 57/66, Top 5: 63/66).
+  - Conclusão: bem abaixo de 1 s nas 3 rodadas; os 8.304 ms da rodada noturna foram um outlier isolado, sem necessidade de investigar plano SQL.
+
 ## Pendências para o Mateus (noite de 2026-12-22)
 
 - **B6 — Central de avisos para alerta vermelho do Meilisearch:** a central "Para conferir" (`triageInbox.service.ts`) hoje é exclusiva para itens de triagem de catálogo (`game`/`hardware`/`platform` em `*AiReview`) e não suporta avisos operacionais/infraestrutura. Seguindo a regra do pedido, não foi criado e-mail novo e o alerta ficou apenas no card vermelho do Dashboard. Se quiser ver quedas do Meilisearch também na central, vale criar uma seção/tabela de alertas operacionais lá.
-- **Publicação final de `820a5283` no staging e conferência manual das Partes B e C:** o build `./staging.sh api` de `fc8e9429` foi interrompido por reinício do ambiente e, ao retomar, o serviço `com.docker.service` estava `Stopped` (`Manual`) e `Docker Desktop.exe` não permaneceu ativo ao ser iniciado em background (sem acesso gráfico/elevação). O `api-staging` continua saudável em `fff78577`, `search-staging` saudável e `admin-staging` no ar em `2e64e86` (`index-BL0yOiVF.js`, HTTP 200). Ao acordar, com o Docker Desktop aberto:
-  1. Rodar `./staging.sh api` (publica `820a5283`, com o fix `4a6b7289` + Etapa 1d `fc8e9429`);
+- **Publicação final de `4f12f1ac` no staging e conferência manual das Partes B e C:** o build `./staging.sh api` de `fc8e9429` foi interrompido por reinício do ambiente e, ao retomar, o serviço `com.docker.service` estava `Stopped` (`Manual`) e `Docker Desktop.exe` não permaneceu ativo ao ser iniciado em background (sem acesso gráfico/elevação). O `api-staging` continua saudável em `fff78577`, `search-staging` saudável e `admin-staging` no ar em `2e64e86` (`index-BL0yOiVF.js`, HTTP 200). Ao acordar, com o Docker Desktop aberto:
+  1. Rodar `./staging.sh api` (publica `4f12f1ac`, com o fix `4a6b7289` + Etapa 1d `fc8e9429` + correções da revisão `698df11d` e `4f12f1ac`);
   2. Conferir no `admin-staging` (logado como `SUPER_ADMIN`): `GET /api/admin/search-engine/status` (HTTP 200) e o card **"Busca (Meilisearch)"** em Dashboard → Infraestrutura;
   3. Conferir no `staging` (logado como `teste1@staging.gamo.games`):
      - `GET /api/market?search=borderlnds+2` (erro de digitação) e `GET /api/market?search=2+half+life` (ordem invertida);
