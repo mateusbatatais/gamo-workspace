@@ -664,3 +664,16 @@ Para medir o pico de um build: `docker stats` do `buildx_buildkit_gamo-limited0`
    A Etapa -1 e a Etapa 0 valem a pena mesmo se o Meilisearch for descartado.
 4. Mover a #346 para "Fazendo" e comentar na tarefa o que foi decidido.
 
+
+### Etapa 3 em produção (2026-12-23)
+
+- Deploy da API com `f897c524` (disjuntor separado para `users`: falha no índice de pessoas não
+  desvia a busca do catálogo para o Postgres). Migration `20261223160000_search_users_index` às 10:40.
+- `search-setup.js --print-search-key` criou a chave `gamo-api-search-only` nova (uid `1b28e252-…`,
+  cobre games, hardware e users); gravada em `/opt/gamo/api.env` sem exibir o valor (backup
+  `api.env.bak-20261223-1050-users-key`) + `swap.sh api`.
+- `search-reindex.js users` → DONE, `SearchSyncState.users.lastDocCount = 3060`.
+- Teste por dentro da VPS (só contagens): busca do topo devolve pessoas; `SearchEngineDaily` sem
+  `fallbackAuthError` nem disjuntor aberto.
+- Pendente: apagar a chave search-only antiga no Meilisearch depois de 1–2 dias estável; trocar a
+  `MEILI_MASTER_KEY` do staging (apareceu num traceback do Antigravity).
