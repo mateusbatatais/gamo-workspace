@@ -30,6 +30,9 @@
 ## 2. A regra de ouro: documentar a cada mudança
 
 Toda alteração vem com a documentação **no mesmo commit**. Não existe "documento depois".
+**No gamo-city isso é verificado:** desde 2026-11-24 o hook `commit-msg` recusa commit que mexe no
+jogo sem esses docs (etiqueta `[sem-docs]` na mensagem só para commit trivial, explicando o porquê;
+regra 17 do `gamo-city/AGENTS.md`).
 
 | Mudou… | Atualize |
 |---|---|
