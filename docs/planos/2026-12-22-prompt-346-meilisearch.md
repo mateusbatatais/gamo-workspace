@@ -607,3 +607,33 @@ Commits pequenos por repo, mensagem em português com "(#363)". Ao final: commit
 tempos medidos, prints/descrição do que conferiu no staging e ações do Mateus (push na ordem
 api → web → app; OTA do app).
 ```
+
+---
+
+## Prompt 10 — Pendências menores da busca (2026-12-23)
+
+> Contexto: #346 concluída e #363 no ar (site). Leia `AGENTS.md` da raiz e de cada projeto que tocar. Commits separados por item, sem push, sem `--no-verify`. Rode as suítes dos projetos tocados, `tsc` e lint. Publique no staging e me mande o placar.
+
+### Item 1 — Anúncios de vendedor banido/shadowban fora da busca pública (API) — PRIORIDADE
+A `/lgpd-review` da #363 apontou: os itens à venda de conta excluída, bloqueada (`blocked`, `blockedUntil` no futuro) ou com `shadowbannedAt` ainda podem aparecer para outras pessoas.
+- Em `gamo-api/src/modules/market/market.repository.ts`, nos montadores de filtro de listagem pública (jogos, consoles, acessórios e o 4º grupo, perto das linhas que já fazem `userId: { notIn: filters.blockedUserIds }`), acrescente a condição no dono: `user: { deletedAt: null, blocked: false, shadowbannedAt: null, OR: [{ blockedUntil: null }, { blockedUntil: { lte: now } }] }`. Cuidado: já existe `conditions.push({ user: {...} })` para o mapa; o Prisma aceita várias condições em `AND`, não sobrescreva uma com a outra.
+- Faça o mesmo em `searchMarketplace` de `gamo-api/src/modules/search/search.service.ts` (lista e contagem do chip). Já existe `activeUserEligibilityWhere()` ali: reaproveite, mas **sem** o `role: SUPER_ADMIN` (anúncio de conta da equipe pode aparecer) — extraia uma versão sem o papel, num só lugar, e use nos dois arquivos.
+- Exceção: quem é o dono vê os próprios itens (`/mine`, perfil próprio, rascunhos). Shadowban = o próprio usuário continua vendo; os outros não.
+- Leilões e "procura-se" que passem por essas mesmas consultas entram junto; se houver consulta separada para leilão ativo na busca, aplique também.
+- Testes: um por consulta tocada (dono banido some para terceiros; dono vê o próprio). Rode `/lgpd-review` e `/test-coverage-review` no fim.
+
+### Item 2 — Chip mostra "1000+" no teto do Meilisearch (web e app)
+O Meilisearch conta até 1000 (`estimatedTotalHits`). Hoje "mega drive" mostra "1000" no chip Jogos.
+- `gamo-web/hooks/useGlobalSearch.ts` e `gamo-app/hooks/useGlobalSearch.ts`: constante `CATALOG_COUNT_CAP = 1000`; `formatSearchChipCount` devolve `"1000+"` para `games`/`consoles`/`accessories`/`users` quando `count >= 1000` (o `"50+"` do market continua).
+- Chip "Tudo": se qualquer grupo bateu no teto (market ≥ 51 ou outro ≥ 1000), mostrar a soma com `+`.
+- Testes nos dois hooks. Sem mudança na API.
+
+### Item 3 — Alerta do Meilisearch na central "Para conferir" (admin) — antigo B6
+Hoje o alerta vermelho só aparece no card do Dashboard (`gamo-admin/src/pages/dashboard/SearchEngineCard.tsx`).
+- Na página da central "Para conferir" (a que usa `gamo-admin/src/hooks/useTriageInbox.ts`), mostre no topo um aviso quando o estado do motor de busca estiver vermelho, reaproveitando o mesmo hook/endpoint que o card usa (nada de tabela nova nem endpoint novo). Texto curto + link para o card no Dashboard. Sem aviso quando estiver verde/amarelo.
+- **Nenhum e-mail novo** (regra: avisos à equipe ficam na central; no máximo o e-mail do resumo que já existe).
+- Teste do componente (vermelho mostra, verde não mostra). Lembre: testes do admin rodam a partir de `C:\` maiúsculo.
+
+### Fora deste prompt
+- Sinônimos a partir das buscas sem resultado: o Claude faz com o Mateus olhando a produção.
+- Meilisearch do staging continua ligado (o staging precisa espelhar a produção).
