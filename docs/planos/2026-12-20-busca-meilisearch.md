@@ -677,3 +677,81 @@ Para medir o pico de um build: `docker stats` do `buildx_buildkit_gamo-limited0`
   `fallbackAuthError` nem disjuntor aberto.
 - Pendente: apagar a chave search-only antiga no Meilisearch depois de 1–2 dias estável; trocar a
   `MEILI_MASTER_KEY` do staging (apareceu num traceback do Antigravity).
+- **Ajuste (2026-12-23, `gamo-api` `d3888aec`):** `SUPER_ADMIN` volta a ser indexado em `users` e
+  encontrável em `searchUsers` (`GET /api/user/search` para menções, convites e privacidade, e na
+  busca do topo), como era antes da Etapa 3. Continuam escondendo `SUPER_ADMIN` no Postgres:
+  `getCollectors`, `countCollectors`, `getCollectorsForMap` e a lista "recentes/em alta"
+  (`isRecent`) do `searchGlobal`. **Depois do deploy da API, o reindex automático de 15 min do
+  `users` coloca as contas `SUPER_ADMIN` de volta sozinho; não precisa de passo manual.**
+
+### Andamento da #363 — Busca do topo em blocos e chips + `/busca` (2026-12-23)
+
+- **Commits locais (sem push):**
+  - `gamo-api`: `fea57fa6` (resposta aditiva completa + testes), `a69138a6` (filtros LGPD em
+    `isRecent` e `searchUsers`, `resolveUserCount` paginado e `gamo_api_map.md`), `d3888aec`
+    (`#346`: `SUPER_ADMIN` de volta em `users`/`searchUsers`), `64b1c8fa` (`limit: 0` + contagem
+    dos chips com `matchAll: true`, nits de `bestMatch`).
+  - `gamo-web`: `aee12e99` (`useGlobalSearch`, `SearchChips`, `SearchResultsView`, `SearchModal`,
+    página `/busca` com `noindex`, i18n PT+EN e testes), `4f0dbed5` (E2E `global-search.spec.ts`
+    atualizado, teste de `signal` abortado em `api-client.test.ts`, cobertura de `consoleSlug`/
+    leilão/`isTooShort`/paginação e `gamo_functionality_map.md`).
+  - `gamo-app`: `fb598df` (`useGlobalSearch` com `AbortSignal` + `GlobalSearchModal` em
+    `SectionList`/chips horizontais, i18n PT-BR+EN e testes Jest), `b98bc89`
+    (`gamo_app_feature_map.md`).
+- **API (`GET /api/search`, aditiva):**
+  - Campos legados (`games`, `consoles`, `accessories`, `collectors`, `marketplace`, limite 5 sem
+    `type`) preservados para app antigo e `kit.service.ts`.
+  - Novos campos: `catalog` (jogos/consoles/acessórios intercalados por `_rankingScore` do
+    Meilisearch ou round-robin no Postgres, sem duplicar `bestMatch`), `bestMatch`, `counts`,
+    `blocks` (`market`: 3, `catalog`: 4, `users`: 2), além de `type` + `page` (limite 20, `items`,
+    `page`, `hasMore`). Leilões ativos anexados em 1 query (`auctionBid` em reais).
+  - **Regra do `bestMatch` (`isStrongBestMatch`):** busca normalizada ≥ 3 letras e 1º item do
+    catálogo com nome normalizado exatamente igual, **ou** começando com a busca inteira em
+    fronteira de palavra com 2+ palavras (ex.: `"super mario 64"` → `"Super Mario 64 DS"`) ou
+    cobertura ≥ 65% (ex.: `"mario"` NÃO bate em `"Mario Kart 64"`, `"zelda"` NÃO bate em
+    `"Zelda Ocarina of Time"`, `"chrono"` bate em `"Chrono"`). `listingCount`/`minPrice`/`currency`
+    vêm de `groupBy` por moeda sem conversão.
+  - **Contagem dos chips (`counts`):** `games`, `consoles`, `accessories` e `users` usam consultas
+    dedicadas `{ limit: 0, matchAll: true }` (só `estimatedTotalHits`) em paralelo, para não inflar
+    o chip com acertos parciais; as listas seguem no padrão `"last"` para manter relevância.
+    Marketplace usa teto `51` (UI exibe `"50+"`). Observação: em buscas com erro ou múltiplas
+    palavras soltas, o chip pode mostrar `5` enquanto a lista paginada (`"last"`) traz mais itens
+    parciais (comportamento esperado da combinação `"last"` na lista + `matchAll` na contagem).
+- **Medição no staging (2026-12-23, `api-staging` `64b1c8fa`, `web-staging` `4f0dbed5`):**
+
+| Busca | Fria (ms) | Aquecida (ms) | `bestMatch` | `counts` (M/G/C/A/U) |
+|---|---:|---:|---|---|
+| `super mario 64` | 302 | 122 | `game:Super Mario 64` | 0 / 5 / 0 / 0 / 0 |
+| `mario` | 66 | 53 | `null` | 0 / 701 / 0 / 42 / 0 |
+| `zelda ocarian` | 101 | 67 | `null` | 0 / 5 / 0 / 0 / 0 |
+| `ps2 slim` | 56 | 96 | `null` | 0 / 0 / 1 / 5 / 0 |
+| `transfer pack` | 50 | 57 | `null` | 0 / 0 / 0 / 0 / 0 |
+| `final fantasy 7` | 64 | 54 | `null` | 0 / 26 / 0 / 0 / 0 |
+| `gta sa` | 86 | 40 | `null` | 0 / 4 / 0 / 0 / 0 |
+| `chrono trigger` | 109 | 58 | `game:Chrono Trigger` | 0 / 1 / 0 / 0 / 0 |
+| `teste1` | 69 | 63 | `null` | 0 / 10 / 0 / 1 / 10 |
+| `mega drive` | 145 | 148 | `null` | 0 / 1000 / 7 / 99 / 0 |
+
+  - **Resumo:** fria `p50=69 ms`, `p95=302 ms`, `max=302 ms` (1ª chamada ainda aqueceu o pool);
+    **aquecida `p50=58 ms`, `p95=148 ms`, `max=148 ms`** (meta `p95 < 300 ms` atendida).
+  - **Conferência `SUPER_ADMIN` após `reindexUsersFull` no staging (`13` usuários em `1.3 s`):**
+    `GET /api/user/search` (`status=200, count=1, foundExactSlug=true`), busca do topo
+    (`status=200, collectorsCount=1, foundInTop=true`), `GET /api/user/collectors`
+    (`status=200, total=0, foundInCollectors=false`).
+  - **Conferência `/pt/busca?q=super+mario+64`:** `HTTP=200`, `<meta name="robots" content="noindex, nofollow"/>`.
+- **Revisões:**
+  - `/lgpd-review`: zero vazamento de nome civil, e-mail, telefone, endereço, cidade/UF ou CPF;
+    `/busca` com `noindex`; sem impacto em `seed-staging.sql`; `SearchUsage`/`SearchMiss` limpos.
+    Achado ALTO em `isRecent` de `users` e filtros em `searchUsers` já corrigidos em `a69138a6`
+    (e `SUPER_ADMIN` restaurado em `d3888aec`). Pendência transversal fora desta tarefa: alinhar
+    `blocked`/`blockedUntil`/`shadowbannedAt` em `market.repository.ts` e `search.service.ts`
+    (anúncios de contas banidas/shadowban).
+  - `/test-coverage-review`: E2E `global-search.spec.ts` atualizado (`4f0dbed5`), `signal` abortado
+    coberto em `api-client.test.ts`, `resolveUserCount` paginado corrigido e coberto (`a69138a6`).
+- **Suítes inteiras:**
+  - `gamo-api`: `688 passed | 2 skipped (690)` / `7.751 passed | 4 skipped (7.755)` (+ eslint + tsc).
+  - `gamo-web`: `447 passed (447)` / `2.745 passed (2.745)` (+ tsc).
+  - `gamo-app`: `404 passed (404)` / `2.808 passed (2.808)` (+ tsc; 4 arquivos com timeout sob
+    contenção paralela re-rodados isolados: 47/47).
+- **Catálogo de funcionalidades:** ficha `#1` ("Busca global") atualizada com `webPath: "/busca"`.
+
