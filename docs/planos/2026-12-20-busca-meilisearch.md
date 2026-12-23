@@ -402,6 +402,16 @@ builder parado entre deploys, o risco só existe durante um deploy.
   pack"); a tela de adicionar usa `GET /api/accessories`, que ainda é Postgres. Resolve na
   Etapa 1c (Prompt 5), que vira a próxima.
 
+**Incidente 2026-12-22 (~22h–00h30 BRT): produção sorteando entre dois Meilisearch.** O serviço
+do staging se chamava `search` e está na rede `gamo_default` da produção; o Compose registra o
+nome do serviço como nome de rede (o alias `search-staging` não substitui). `search` passou a
+resolver para os dois containers: metade das buscas da API e das tarefas do worker ia para o
+Meilisearch do staging e levava `invalid_api_key`. Para o usuário a busca do topo não quebrou
+(o disjuntor devolve para o Postgres), mas o Meilisearch ficou meio desligado e uma reindexação
+de hardware falhou (a seguinte passou). Correção: staging parado, serviço renomeado para
+`search-staging` (commit no gamo-api, compose copiado na VPS com backup), produção conferida
+20/20. Regra no README do deploy: nenhum serviço do staging com nome igual a um da produção.
+
 ### Etapa 3 — Anúncios e pessoas (média)
 
 1. Índice `listings`: só anúncio ativo e visível; título, item, plataforma, estado, preço, moeda,

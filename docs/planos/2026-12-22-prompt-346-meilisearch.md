@@ -229,45 +229,75 @@ que o Mateus precisa fazer para ligar em produção.
 
 ---
 
-## Prompt 5 — Etapa 1c: páginas de catálogo e todos os autocompletes
+## Prompt 5 — Etapa 1c: páginas de catálogo e todos os autocompletes (revisado 2026-12-22, após a Etapa 2)
 
 ```
-Monorepo Gamo. Leia AGENTS.md da raiz, gamo-api/AGENTS.md, gamo-app/AGENTS.md e o plano
-docs/planos/2026-12-20-busca-meilisearch.md inteiro ("Mapa das buscas", seções 2 a 5). Português
-nos comentários/docs, inglês no código. Nunca use `any`. Nunca pule hooks do git. Commit
-seletivo. Não faça push.
+Monorepo Gamo. Leia AGENTS.md da raiz, gamo-api/AGENTS.md, gamo-app/AGENTS.md, gamo-web/AGENTS.md
+e o plano docs/planos/2026-12-20-busca-meilisearch.md inteiro ("Mapa das buscas", "Andamento da
+Etapa 1b", "Andamento da Etapa 2" e o "Incidente 2026-12-22"). Português nos comentários/docs,
+inglês no código. Nunca use `any`. Nunca pule hooks do git. Commit seletivo (nunca git add -A:
+há arquivos de outras conversas). Não faça push. Antes de CADA commit na API rode a suíte
+INTEIRA (pnpm test) e `npx tsc --noEmit`; no app, `npx tsc --noEmit` e os testes Jest afetados.
 
-Tarefa: Etapa 1c da #346 — as rotas de catálogo com texto usam o motor
-`searchCatalogIds` (searchIndex.query.ts) da Etapa 1b. Elas atendem a página de catálogo e
-TODOS os autocompletes de jogo/console/acessório do site e do app (adicionar à coleção, kits,
-listas, checklists, importações, onboarding, filtro de console do marketplace).
+Situação: o motor central `searchCatalogIds` (gamo-api/src/modules/searchIndex/searchIndex.query.ts)
+já atende a barra de busca do topo em produção (SEARCH_ENGINE=meili), com sinônimos (tabela
+SearchSynonym). Consoles e acessórios já são buscados separados no índice `hardware` (filtro
+`kind`). Fallback: o motor devolve null (desligado, lento > 300 ms, disjuntor aberto, erro) e o
+chamador usa o código de hoje.
+
+Problema real que esta etapa resolve: ao adicionar acessório, "transfer pack" não acha o
+"Transfer Pak" (a tela usa GET /api/accessories, ainda Postgres com palavra exata). No
+Meilisearch já acha (também "rumble pack" e "expansion pack").
+
+Tarefa: Etapa 1c da #346 — as rotas de catálogo com texto passam a usar `searchCatalogIds`.
+Elas atendem as páginas de catálogo e TODOS os autocompletes de jogo/console/acessório do site e
+do app (adicionar à coleção, kits, listas, checklists, importações, onboarding, filtro de console
+do marketplace).
 
 1. GET /api/games?search= (game.service.ts getGames / game.repository.ts listGamesWithCount),
-   GET /api/consoles?search= (console.repository.ts listConsoleVariants/count) e
-   GET /api/accessories?search= (accessory.repository.ts listAccessories/count):
-   - com o motor respondendo: pedir até 1.000 IDs; o WHERE vira `id in [ids]` + TODOS os outros
-     filtros de hoje (plataforma, gênero, aprovado…); total = count do Postgres com o mesmo WHERE;
+   GET /api/consoles?search= (console.repository.ts) e GET /api/accessories?search=
+   (accessory.repository.ts listAccessories e o count):
+   - motor respondendo: pedir até 1.000 IDs (aumente MAX_SEARCH_LIMIT do motor só o necessário e
+     explique); o WHERE vira `id in [ids]` + TODOS os outros filtros de hoje (plataforma, gênero,
+     aprovado, tipo de acessório, console…); total = count do Postgres com o mesmo WHERE;
    - ordenação: sort=relevance (ou sem sort, quando há texto) usa a ordem do Meilisearch e
      substitui o "pool de 500 + calculateRelevance" em memória; os outros sorts (nome, data,
      popular) continuam iguais, só que dentro dos IDs encontrados;
    - paginação depois de filtrar, como hoje;
-   - motor devolveu null → código de hoje, sem mudança.
+   - motor devolveu null → código de hoje, sem nenhuma mudança de comportamento;
+   - leia as rotas antes: confira o que cada uma devolve hoje (formato da resposta, campos,
+     variações de console vs. console) e mantenha a resposta idêntica.
 2. GET /api/games/suggest (checagem de duplicado ao cadastrar jogo, hoje com pg_trgm): usar o
    motor primeiro; null → código de hoje.
 3. gamo-app: os autocompletes que pedem à API a cada tecla (app/add-item/game.tsx,
    app/lists/editor.tsx, components/collectionSet/AddCollectionSetItemsModal.tsx, via
-   hooks/useCatalogSearch.ts) passam a esperar 300 ms (debounce no hook, igual ao web). Sem
-   arquivo de teste dentro de gamo-app/app/.
+   hooks/useCatalogSearch.ts) passam a esperar 300 ms (debounce no hook, igual ao web). Confira
+   antes se já não existe debounce em algum deles. Sem arquivo de teste dentro de gamo-app/app/.
 4. Testes Vitest na API: para cada rota, com motor (ordem preservada no sort relevance, filtros
-   de plataforma aplicados sobre os IDs, total certo, paginação) e sem motor (igual a hoje).
-   Teste do debounce no app (Jest).
-5. Staging: `./staging.sh api` e conferir à mão no site do staging (catálogo de jogos com
-   "zelda ocarian", "slim playstation 2" no catálogo de consoles, autocomplete de adicionar jogo)
-   e anotar no plano. Placar `pnpm search:score` de novo.
-6. Rode /test-coverage-review. Docs: plano (Etapa 1c), gamo_api_map.md, mapa do app.
+   aplicados sobre os IDs, total certo, paginação, item desaprovado que ainda está no índice não
+   aparece) e sem motor (igual a hoje). Teste do debounce no app (Jest).
+5. Placar: acrescente a queries.ts "transfer pack", "rumble pack" e "expansion pack" no grupo
+   accessories (confira os slugs no banco gamo_staging, SÓ LEITURA; não invente slug). Hoje o
+   placar mede só /api/search; crie no script um modo que mede também GET /api/accessories,
+   /api/consoles e /api/games com search (SEARCH_SCORE_ROUTE=catalog, por exemplo) e rode os dois.
+6. Staging (Docker Desktop precisa estar ligado no PC para o ./staging.sh):
+   - O Meilisearch do staging é o serviço `search-staging` (/opt/gamo/staging). NUNCA crie
+     serviço no staging com nome igual a um da produção (incidente de 2026-12-22 no plano).
+   - `./staging.sh api` publica só o que está commitado.
+   - Confira à mão no staging: catálogo de jogos com "zelda ocarian", catálogo de consoles com
+     "slim playstation 2", adicionar acessório com "transfer pack", autocomplete de adicionar
+     jogo. Anote no plano.
+   - Placar com token da conta teste1@staging.gamo.games: login feito NA VPS com a senha de
+     STAGING_PASSWORD em /opt/gamo/staging/.env, sem imprimir senha nem token.
+   - NUNCA teste contra api.gamo.games ou www.gamo.games em sequência: a proteção contra robôs
+     bloqueia o IP do PC do Mateus por 24 h (aconteceu em 2026-12-22). Produção só de dentro da
+     VPS, se precisar.
+7. Rode /test-coverage-review. Docs: plano (Etapa 1c, placar), gamo-api/gamo_api_map.md e o mapa
+   do app (gamo-app/gamo_app_feature_map.md).
 
-Commits pequenos, mensagem em português com "(#346)". Ao final: commits, o que conferiu no
-staging e as ações do Mateus (o app precisa de OTA para o debounce).
+Commits pequenos, mensagem em português com "(#346)". Ao final: commits, placar antes/depois
+(busca do topo e catálogo), o que conferiu no staging e as ações do Mateus (push; o app precisa
+de OTA para o debounce).
 ```
 
 ---
