@@ -277,3 +277,10 @@ Nunca usar " - " entre console e variante.
   japonês) vira "vazia" e some; trocar o split por `\p{L}\p{N}` nos 3 espelhos. (2) No web,
   `ConsoleVariantsSiblings` ainda detecta a genérica por lista fixa e mostra o nome completo; alinhar
   com o app (nome curto, genérica pela regra).
+- 2026-12-23 — OTA do app publicado (update group 20feffb1, runtime 1.0.107, commit ef0e485).
+- 2026-12-23 — Etapa 2 (admin) terminada pelo Claude (o Copilot ficou sem cota): API b0a46544
+  (getConsoleById, getVariantById e listPendingVariants devolvem `displayName`) e admin 525c1c4
+  (prévia com o nome pt do console, não o `nickname`; listas com displayName e o slug embaixo).
+  O 77cf163 já tinha ido ao origin por um merge de outra máquina, com a prévia errada.
+- Tarefa #365 concluída. Ficam os dois acompanhamentos acima (alfabeto não latino na regra;
+  variantes irmãs do web).
