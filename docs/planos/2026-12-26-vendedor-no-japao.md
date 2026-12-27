@@ -201,8 +201,8 @@ de vendedores a gente escreve junto.
 5. **Advogado (uma consulta):** venda internacional sem arrependimento e "estorno sem devolver"
    perante o CDC.
 
-O código das Etapas 1 a 3 pode andar em paralelo. As Etapas 4 e 5 dependem do contrato com os
-Correios.
+O código das Etapas 1 a 3 pode andar em paralelo. As Etapas 4 e 5 dependem do contrato com o
+courier.
 
 ### Etapa 1 — Iene como moeda (pequena)
 - `Currency` ganha `JPY` (migration). Formatação de preço no site e no app, sem casas decimais.
