@@ -75,8 +75,11 @@ Efeito: o card passa a mostrar perto do valor real e o teto diário para de trav
 - **Sugestão de foto por IA (#354): desligar.** São ~98 chamadas com busca por mês para **3 fotos
   aprovadas**. Deixar atrás de um ajuste em `SystemSettings` (`ai.photoSuggestion.enabled`, padrão
   `false`), para religar se quiser. Economia: ~R$ 8/mês e ~100 buscas.
-- **Preenchimento de hardware que não tem o que preencher:** antes de chamar a IA, conferir se o item
-  tem campo vazio que a IA sabe preencher. 86 de 229 voltaram "nada", e parte disso dá para saber antes.
+- ~~Preenchimento de hardware sem campo vazio~~: o código **já pula** esses itens sem chamar a IA
+  (conferido em 2026-12-27). Os 86 "nada" foram a IA sem confiança, e o preenchimento rendeu dados em
+  143 de 229 itens. Não mexer nele nesta etapa.
+- Prompt da etapa: `docs/planos/2026-12-27-prompt-372-custo-ia-etapa2.md`. A etapa 1 foi feita em
+  gamo-api `ec71fbc6` e gamo-admin `4b3ed3c` (2026-12-27, sem push).
 
 ## Etapa 3: IGDB antes da IA (grátis)
 
