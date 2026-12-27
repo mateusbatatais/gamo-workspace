@@ -10,9 +10,9 @@ ou deixam o pacote parado nos Correios.
 ## Resumo
 
 - **O comprador paga tudo de uma vez no checkout, em real:** item, frete, imposto de importação,
-  ICMS, IBS e CBS. O pacote chega e é entregue, sem cobrança dos Correios na porta.
-- **Quem recolhe o imposto:** a Gamo recebe os tributos e os repassa aos Correios. **Os Correios
-  registram a declaração de importação (DIR) e pagam a Receita e o estado.** A Receita não recebe
+  ICMS, IBS e CBS. O pacote chega e é entregue, sem cobrança na porta.
+- **Quem recolhe o imposto:** a Gamo recebe os tributos e os repassa à transportadora (courier ou Correios). **A transportadora
+  registra a declaração de importação (DIR) e paga a Receita e o estado.** A Receita não recebe
   nada direto do comprador nem da Gamo.
 - **O vendedor anuncia em iene e recebe em iene,** pelo Wise, depois que o comprador confirma o
   recebimento. O Stripe Connect e o PayPal Payouts não atendem a rota Brasil → Japão.
@@ -20,7 +20,7 @@ ou deixam o pacote parado nos Correios.
   com desconto de US$ 30 (a Lei 15.502/2026 permite baixar para 30%, mas depende de portaria). Fora
   do PRC, são 60% sobre qualquer valor.
 - **O maior trabalho não é o código, é a certificação.** É preciso pedir à Receita, ter contrato
-  com os Correios e cumprir as regras de monitoramento de vendedores. O código pode avançar em
+  com a transportadora e cumprir as regras de monitoramento de vendedores. O código pode avançar em
   paralelo.
 
 ## Como o Remessa Conforme funciona (pesquisa de dezembro de 2026)
@@ -56,20 +56,81 @@ Ter CNPJ não basta: a empresa precisa provar que consegue cumprir as obrigaçõ
 
 ```
 Comprador ──R$ (item + frete + tributos)──▶ Gamo
-   Gamo ──R$ tributos──▶ Correios ──▶ Receita (II, CBS) e estado (ICMS, IBS)   [Correios registram a DIR]
+   Gamo ──R$ tributos──▶ Courier ──▶ Receita (II, CBS) e estado (ICMS, IBS)   [o courier registra a DIR]
    Gamo ──(após a confirmação do recebimento) ¥ (item + frete − comissão)──▶ Vendedor, pelo Wise
 ```
 
 **O caminho do pacote**
 
-1. O comprador paga. A Gamo gera a **etiqueta do PRC** e as instruções para o vendedor, em
-   inglês e japonês.
-2. O vendedor posta no **EMS do correio japonês**, cola as duas etiquetas, preenche a declaração com
-   o valor do pedido e informa o código de rastreio na Gamo.
-3. **A Gamo envia os dados da remessa aos Correios antes de o pacote chegar:** remetente,
+1. O comprador paga. A Gamo gera pela API do courier a **etiqueta (com o selo do PRC)** e agenda a
+   coleta na casa do vendedor, com instruções em inglês e japonês.
+2. O vendedor embala e cola a etiqueta. O valor declarado sai pronto do pedido, e o rastreio é
+   automático. (No caminho pelo EMS, ele posta na agência e informa o código.)
+3. **A Gamo envia os dados da remessa ao courier (pela API) antes de o pacote chegar:** remetente,
    destinatário com CPF, itens com código fiscal (NCM), valores, tributos pagos e rastreio.
-4. Os Correios registram a DIR com os tributos já pagos. O pacote passa pela alfândega sem
+4. O courier registra a DIR com os tributos já pagos. O pacote passa pela alfândega sem
    cobrança e é entregue.
+
+## Transportadora: não precisa ser só os Correios
+
+A lista oficial de empresas certificadas mostra, para cada uma, os **"Correios e couriers
+contratados"**. **DHL Express (Brazil)** e **FedEx** aparecem como couriers de várias lojas
+certificadas. A portaria também aceita **empresa intermediária**. Há três caminhos:
+
+| | Correios + EMS do correio japonês | Courier expresso (DHL ou FedEx) |
+|---|---|---|
+| Quem registra a DIR e recolhe os tributos | Correios | o courier (DHL ou FedEx) |
+| Como o vendedor envia | leva à agência do correio no Japão | **o courier busca na casa dele** |
+| Quem paga o frete internacional | o vendedor no Japão (a Gamo repassa) | **a Gamo, numa conta de importação no Brasil, em real** (a DHL abre para empresa) |
+| Frete e prazo no checkout | tabela fixa do EMS por peso | **calculados pela API do courier** |
+| Etiqueta e rastreio | o vendedor informa o código à mão | **gerados pela API** |
+| Prazo porta a porta | ~14-15 dias + alfândega | poucos dias (falta cotar) |
+| Preço | menor (1 kg ≈ ¥5.100) | maior (o Japão fica na zona 5 da DHL; só a cotação da conta dá o valor) |
+
+**Recomendação: começar com o courier (DHL Express, com a FedEx como segunda cotação).**
+- É o único caminho em que frete, prazo, etiqueta, rastreio e envio dos dados da DIR saem
+  **automáticos por API**, sem o vendedor digitar nada.
+- O vendedor também **não paga frete nem converte nada**.
+- O EMS fica como opção barata depois, para itens leves.
+
+**O que não dá para descobrir pela internet:** o preço do contrato e as cláusulas do art. 8º. Só
+saem na proposta comercial da DHL ou da FedEx (conta de importação mais Remessa Conforme). É o
+primeiro passo da Etapa 0.
+
+## Logística reversa
+
+**Regras que valem para qualquer devolução internacional:**
+- **O imposto pago no Brasil não volta pela Receita.** No Remessa Conforme o comprador pagou ao
+  site, e a Receita manda pedir à plataforma. A Receita nega a restituição por desistência depois
+  da liberação e também quando o item já voltou ao exterior. A Lei 15.071/2024 prevê restituição
+  ao consumidor, mas ainda não foi regulamentada. **Na prática, quem devolve o imposto ao
+  comprador é a Gamo**, e esse valor é perdido, salvo cobrança do vendedor.
+- **Voltar para o Japão também custa:** frete internacional mais a entrada no Japão. A isenção de
+  reimportação japonesa só vale se o item estiver inalterado e identificável (número de série
+  ajuda), fica a critério do fiscal, e o courier cobra uma taxa (a FedEx cobra ¥10.000 por envio).
+- **O repasse ao vendedor só sai depois do fim da janela de devolução** (como já acontece). Então
+  o item e o frete estão sempre na mão da Gamo para estornar.
+
+**O que fazer em cada caso:**
+
+| Caso | O que acontece | Quem arca |
+|---|---|---|
+| **Extraviou ou não chegou** | Reclamação ao courier pelo seguro. A Gamo estorna tudo ao comprador, inclusive os tributos | o seguro do courier (incluir seguro no frete) |
+| **Ficou na alfândega e voltou ao Japão** (endereço errado, ausência repetida) | Estorno do item; o frete e os tributos só se a culpa for do vendedor ou do courier | quem causou o problema |
+| **Defeito, diferente do anúncio ou item errado** (prova por foto, mediação) | **Até um teto de valor (ex.: R$ 500): estorno total sem devolver o item.** Acima: devolução ao Japão com etiqueta gerada pela conta da Gamo no courier (coleta na casa do comprador, declaração de exportação simplificada até US$ 1.000), e estorno quando o item chegar | **o vendedor:** item, frete de ida e volta e tributos saem do que ele receberia. O que faltar sai de uma **reserva do vendedor** (D8) |
+| **Arrependimento (7 dias)** | **Não oferecer na venda internacional.** Avisar claramente no anúncio e no checkout: só defeito, diferença ou não recebimento. Validar com o advogado, porque a Gamo responde junto pelo CDC | — |
+
+Por que estornar sem devolver até um teto: a devolução ao Japão custa o frete de volta, a taxa de
+reimportação e semanas de espera, o que passa do valor de um jogo comum. Marketplaces
+internacionais fazem o mesmo. O vendedor com muitos casos assim é suspenso.
+
+**Reaproveitamento do que já existe:** fluxo de devolução (`requestReturn` e aprovação), motivos
+`DEFECTIVE`, `NOT_AS_DESCRIBED`, `WRONG_ITEM` e `OTHER`, janela de `RETURN_WINDOW_DAYS`, mediação e
+etiqueta reversa (`reverseLabelUrl`) em `purchase.service.ts`. Na venda internacional:
+- O motivo `REGRET` sai da lista.
+- A janela conta a partir da entrega (que vem do rastreio do courier).
+- A etiqueta reversa vem do courier internacional em vez da SuperFrete.
+- Opção nova "estornar sem devolver" na decisão da mediação.
 
 ## O que existe hoje (conferido no código em 2026-12-26)
 
@@ -112,33 +173,33 @@ Valores só de exemplo. As contas e as tabelas ficam no motor de tributos da Eta
 | D3 | Cotação | PTAX do Banco Central para o preço. Os tributos usam o câmbio fiscal que os Correios e a Receita informarem (confirmar na Etapa 0) |
 | D4 | Tipos de venda no início | Só compra direta. Leilão, oferta e carrinho depois |
 | D5 | Tarifa do Wise | Descontada do repasse e mostrada ao vendedor antes de anunciar |
-| D6 | Cancelamento depois da postagem | Imposto já repassado aos Correios não volta fácil. Regra: estorno do item e do frete se não chegou ou veio diferente; o imposto segue a regra de restituição dos Correios e da Receita |
+| D6 | Cancelamento depois da postagem | Imposto já repassado ao courier não volta fácil. Regra: estorno do item e do frete se não chegou ou veio diferente; o imposto segue a regra de restituição da Receita (na prática, a Gamo devolve; ver "Logística reversa") |
+| D8 | Reserva do vendedor (para cobrir devolução e tributos perdidos) | Reter uma parte de cada repasse (ex.: 10%) por 60 dias, além da janela normal |
+| D9 | Teto do "estorno sem devolver" | R$ 500, configurável no admin |
 | D7 | Abrir antes da certificação? | **Não para o público.** Se quiser testar com esse vendedor antes, mostrar o preço com o imposto **estimado** (60% + ICMS, pago na chegada) e deixar claro que é estimativa. O código da Etapa 2 serve aos dois casos |
 
 ## Etapas
 
 ### Etapa 0 — Certificação e contratos (Mateus, contador e advogado; sem código)
 
-1. **Contador e advogado:**
-   - O CNPJ e a atividade da Gamo servem como plataforma certificada?
-   - Adesão ao DTE.
-   - Câmbio e IOF ao enviar ienes ao vendedor.
-   - Tratamento da comissão.
-   - Responsabilidade pelo CDC e pela Lei 15.502.
-   - Leitura da Portaria Coana 130/2023 consolidada, principalmente o art. 8º (obrigações nos
-     contratos).
-2. **Correios (área comercial de importação):**
-   - Contrato para o PRC com remessa postal vinda do correio japonês (EMS).
-   - Como e quando os dados da remessa precisam chegar (API e formato).
-   - Como a Gamo repassa os tributos: por remessa ou consolidado, e em que prazo.
-   - Que câmbio é usado no cálculo.
-   - Custo do serviço.
-   - Perguntar também se existe **empresa intermediária** já integrada que faça essa ponte (a
-     portaria prevê isso). Pode encurtar muito o caminho.
-3. **Wise:** conta empresa e API na rota real → iene.
-4. **Correio japonês:** conferir se o Brasil aceita aparelho com bateria de lítio.
-5. **Escrever a política de admissão e monitoramento de vendedores** (exigida no pedido).
-6. Pedir a certificação no e-CAC.
+Respostas do Mateus (2026-12-26): o CNPJ troca se precisar; ele abre a conta no Wise; a política
+de vendedores a gente escreve junto.
+
+1. **Pedir proposta à DHL Express e à FedEx:** conta de importação (empresa), envios do Japão para o
+   Brasil dentro do Remessa Conforme. Perguntar:
+   - Preço por faixa de peso.
+   - Prazo.
+   - Seguro.
+   - Acesso à API de cotação, etiqueta, rastreio e devolução.
+   - Como repassar os tributos.
+   - As cláusulas do art. 8º da Portaria 130/2023.
+   É a única informação que não está na internet.
+2. **Wise:** conta empresa (Mateus) e API na rota real → iene.
+3. **Política de admissão e monitoramento de vendedores:** Claude escreve o rascunho a partir das
+   regras da Lei 15.502 e da Portaria 193/2026.
+4. Adesão ao DTE e pedido de certificação no e-CAC, com o contrato do courier em mãos.
+5. **Advogado (uma consulta):** venda internacional sem arrependimento e "estorno sem devolver"
+   perante o CDC.
 
 O código das Etapas 1 a 3 pode andar em paralelo. As Etapas 4 e 5 dependem do contrato com os
 Correios.
@@ -178,11 +239,11 @@ Correios.
 - **Livro-razão separado:** o tributo recebido entra como "tributo a repassar" e nunca soma no
   saldo do vendedor nem na receita da Gamo.
 
-### Etapa 4 — Remessa e envio aos Correios (grande; depende do contrato)
+### Etapa 4 — Remessa e envio ao courier (grande; depende do contrato)
 - Depois do pagamento: **etiqueta do PRC em PDF** com instruções ao vendedor (inglês e japonês) e o
   valor exato que ele deve declarar. Declarar um valor diferente é motivo de exclusão do PRC.
 - O vendedor informa o código EMS (formato da UPU, ex.: `EJ123456789JP`) e a Gamo valida.
-- **Integração com os Correios:** envio dos dados da remessa antes da chegada, retorno da DIR
+- **Integração com o courier (DHL ou FedEx):** envio dos dados da remessa antes da chegada, retorno da DIR
   registrada e da liberação, e repasse dos tributos conforme o contrato.
 - Rastreio aparecendo no pedido.
 - Prazos próprios: postagem em até X dias; confirmação automática bem mais longa (ex.: 45 dias
@@ -200,7 +261,7 @@ Correios.
 - Dados bancários japoneses guardados como a chave Pix e mascarados no admin.
 - Saque de vendedor fora do Brasil cai no pagamento manual: o admin transfere pelo Wise e registra
   o número da transferência. Automatizar pela API do Wise depois, se a rota for confirmada.
-- Conciliação dos tributos: o que foi recebido, o que foi repassado aos Correios e o que ainda
+- Conciliação dos tributos: o que foi recebido, o que foi repassado ao courier e o que ainda
   está pendente.
 
 ### Etapa 6 — Obrigações contínuas (Lei 15.502 e PRC)
@@ -212,14 +273,14 @@ Correios.
 - Relatório periódico para auditoria.
 
 ## Riscos
-- **Prazo da certificação e do contrato com os Correios:** sem previsão. É o caminho crítico.
+- **Prazo da certificação e do contrato com o courier:** sem previsão. É o caminho crítico.
 - **Volume:** os custos fixos do PRC (contrato, monitoramento, auditoria) para poucos vendedores.
   Uma empresa intermediária já certificada pode ser mais barata do que se certificar sozinho.
 - **Exclusão do PRC:** um vendedor que não segue o fluxo derruba o índice da Gamo inteira. Por
   isso a liberação é por vendedor, com suspensão rápida.
 - **Divergência de tributo:** se o valor da DIR divergir do cobrado, quem paga a diferença?
   Definir no contrato.
-- **LGPD:** o endereço e o CPF do comprador vão para o vendedor no Japão e para os Correios, e
+- **LGPD:** o endereço e o CPF do comprador vão para o vendedor no Japão e para o courier, e
   os dados bancários do vendedor ficam com a Gamo. Rodar `/lgpd-review` nas Etapas 3, 4 e 5 e
   atualizar a política de privacidade (transferência internacional, art. 33).
 
