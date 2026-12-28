@@ -178,9 +178,93 @@ Cada etapa vira um commit separado e passa nos testes sozinha.
 - Catálogo de funcionalidades: "Logísticas (admin)" e "Venda internacional" em beta.
 - Na #377, marcar o andamento por comentário; ao virar padrão nacional, concluir.
 
-## O que o Mateus precisa providenciar (em paralelo)
-- **Melhor Envio:** conta no sandbox mais o token em `~/.gamo/melhorenvio-sandbox-token` (já está
-  na #377). Depois, conta PJ, token no `api.env` e o primeiro saldo por Pix.
-- **DHL Express:** pedir a proposta (conta de importação para empresa, Japão → Brasil, Remessa
-  Conforme, acesso à API).
-- **Endereço da Gamo para devoluções** (pode ser o seu, por enquanto).
+## Divisão do trabalho (2026-12-28)
+
+Divisão **por repositório**, para ninguém mexer no mesmo arquivo:
+
+| Quem | Repositório | O quê |
+|---|---|---|
+| **Claude** | `gamo-api` | Etapa 1 (provedores, provedor gravado na compra, compatibilidade com app antigo), Etapa 2 (liberação + endpoints do admin), Etapa 3 (Melhor Envio), iene na API (`Currency.JPY`, `toGatewayMinorUnits`, JPY só para país JP) |
+| **Antigravity** | `gamo-web`, `gamo-app`, `gamo-admin` | Parte A (iene na tela), Parte B (checkout manda provedor e serviço), Parte C (card "Logística" no admin). Prompt: [2026-12-28-prompt-antigravity-logisticas.md](2026-12-28-prompt-antigravity-logisticas.md) |
+
+O contrato entre as duas partes está no prompt. **App antigo** (sem OTA) não manda o provedor: a
+API cai na SuperFrete pelo nome do serviço, como hoje. Claude revisa os commits do Antigravity antes
+do push.
+
+## O que o Mateus precisa providenciar
+
+### Para a parte do Claude começar (Etapas 1 e 2)
+- Nada. Pode começar agora.
+
+### Para o Melhor Envio (Etapa 3)
+1. Criar a conta em https://sandbox.melhorenvio.com.br. Em Configurações → Tokens, gerar um token
+   com todas as permissões de frete: carrinho, compra, geração, impressão, cancelamento, rastreio,
+   cotação, saldo/transações, webhooks e dados do usuário.
+2. Salvar o token em `C:\Users\Mateus\.gamo\melhorenvio-sandbox-token` (só o token, uma linha). Não
+   colar no chat.
+3. Mais tarde, para produção: conta **PJ** da Gamo em https://melhorenvio.com.br, token no
+   `api.env` da VPS (Claude passa o nome da variável) e o primeiro saldo por Pix. O webhook de
+   rastreio é cadastrado no painel com o endereço que Claude informar.
+
+### DHL Express (texto pronto para o comercial)
+
+> Assunto: Conta de importação DHL Express — envios Japão → Brasil (marketplace, Remessa Conforme)
+>
+> Olá, sou da Gamo (gamo.games), marketplace brasileiro de games colecionáveis. Vamos começar a
+> intermediar vendas de vendedores pessoa física no Japão para compradores pessoa física no Brasil
+> e queremos a DHL Express como transportadora. Gostaríamos de saber:
+> 1. Abertura de **conta de importação** em nome da nossa empresa no Brasil, com o frete faturado
+>    em reais, e **coleta no endereço do vendedor no Japão**.
+> 2. **Tabela de preços** Japão → Brasil por faixa de peso (0,5 kg a 5 kg), prazo porta a porta e
+>    custo do seguro.
+> 3. Se a DHL atua como **courier contratado de empresa certificada no Programa Remessa
+>    Conforme**: como enviamos os dados da remessa antes da chegada, como repassamos os tributos
+>    recolhidos no checkout e quais obrigações entram no contrato (art. 8º, I, da Portaria Coana
+>    130/2023).
+> 4. Acesso à **API** (MyDHL API em developer.dhl.com) para cotação, etiqueta, agendamento de
+>    coleta e rastreio.
+> 5. Como funciona o envio de volta (Brasil → Japão), caso precise.
+>
+> Volume inicial pequeno (piloto com um vendedor), com crescimento previsto.
+
+### FedEx (segunda cotação)
+Mesmo texto, trocando "DHL" por "FedEx" e "MyDHL API" por "FedEx Developer API".
+
+### Correios (para depois, quando a DHL estiver rodando)
+
+> Assunto: Contrato para o Programa Remessa Conforme — importação postal (Japão → Brasil)
+>
+> Olá, a Gamo (gamo.games) é um marketplace brasileiro e vai pedir a certificação no Programa
+> Remessa Conforme. Queremos contratar os Correios como operador das remessas postais vindas do
+> Japão (EMS do Japan Post) para compradores pessoa física. Gostaríamos de saber:
+> 1. Requisitos e prazo para o contrato de importação no Remessa Conforme.
+> 2. Como enviamos os dados antecipados da remessa (API e formato) e como repassamos os tributos
+>    recolhidos no checkout.
+> 3. Custos do serviço (despacho e outros) e taxa de câmbio usada no cálculo dos tributos.
+> 4. Se existe empresa intermediária já integrada que vocês indiquem.
+
+Canal: a área comercial dos Correios (pelo site, "Correios para empresas" → fale com um
+consultor).
+
+### Receita Federal (depois do contrato com a DHL)
+- Aderir ao **Domicílio Tributário Eletrônico (DTE)** no e-CAC da empresa. É rápido e já pode ser
+  feito.
+- O pedido de certificação no Remessa Conforme (e-CAC → "Certificação no Programa Remessa
+  Conforme") vai com o contrato do courier e a política de admissão de vendedores, que Claude
+  escreve.
+
+### Wise
+- Abrir a conta **empresa** e perguntar ao suporte se a **API de pagamentos** atende transferências
+  em real para conta bancária no Japão (em iene) a partir de uma empresa brasileira.
+
+### Vendedor no Japão (mensagem para ele)
+> Vamos preparar a venda internacional. Pode me confirmar: (1) o seu usuário na Gamo; (2) o
+> endereço onde a DHL buscaria os pacotes (só a cidade/província por enquanto); (3) que tipo de item
+> você quer vender (jogos, consoles, portáteis, controles), porque item com bateria de lítio tem
+> regra própria; (4) uma ideia de quantos itens por mês.
+>
+> Os dados bancários você vai cadastrar depois, direto no app. Não mande por mensagem.
+
+### Endereço da Gamo para devoluções
+- Definir o endereço (pode ser o seu, por enquanto) e cadastrar no card "Logística" quando ele
+  estiver pronto.
