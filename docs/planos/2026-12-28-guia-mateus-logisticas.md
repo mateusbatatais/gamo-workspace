@@ -202,6 +202,29 @@ novo contrato no mesmo processo.
 
 ## 6. Wise — resposta em inglês
 
+> **Antes de pagar os R$ 250 (conferido em 2026-12-28 nas páginas da Wise):**
+> - A taxa existe: **R$ 250, uma vez só, por Pix**, sem mensalidade. Se a Wise não conseguir
+>   verificar a empresa, devolve.
+> - **Trava:** a ajuda da Wise para empresa brasileira diz "There can only be 1 owner that owns
+>   100% of the company" e que o dono precisa ser o mesmo da conta pessoal. A Gamo tem dois sócios,
+>   então pela regra escrita **não seria aceita**.
+> - Pagamento em lote ("Send Batch payments") **não está disponível** para conta brasileira, e não
+>   achei confirmação de envio em iene para banco no Japão nem da API de pagamentos para o Brasil.
+> - Por isso: **não pague ainda.** Mande ao suporte da Wise as 3 perguntas abaixo e só pague se as
+>   três respostas forem "sim".
+>
+> Texto para o suporte (inglês):
+> "Hi! Our company is a Brazilian LTDA with two partners (50/50). Before paying the account fee, we
+> need to confirm: (1) Can a Brazilian company with two partners open a Wise Business account?
+> (2) Can we send JPY from our BRL balance to individuals' bank accounts in Japan? (3) Is the Wise
+> API (transfers/payouts) available for Brazilian business accounts, so we can automate these
+> payments? Thank you!"
+>
+> Se a Wise não atender, as alternativas para pagar o vendedor em iene são o câmbio de remessa do
+> próprio banco da Gamo ou empresas de remessa para empresas (ex.: Remessa Online/Ebanx). Eu
+> pesquiso as opções quando chegarmos nessa etapa (repasse é a Etapa 5).
+
+
 Campo "Tell us what your business does":
 
 > Gamo (gamo.games) is a Brazilian online marketplace for collectible video games, consoles and

@@ -14,6 +14,33 @@ Data: 2026-12-28. Situação: **pronto para começar**. Junta duas frentes que m
 3. **Devolução internacional manual:** o comprador envia o item para um endereço da Gamo no
    Brasil. A compra é finalizada normalmente e o reembolso é feito à mão, fora do admin.
 
+## Situação (2026-12-28)
+
+- **Etapa 1 (API):** `gamo-api` 86a30594 — provedores trocáveis; compra grava empresa e serviço.
+- **Etapa 2 (API):** `gamo-api` 5ddfdf9d — módulo `rollout`, `shipping/logistics` (liberação por
+  comprador, padrão nacional, endereço de devolução) e rotas `/api/admin/shipping/logistics`.
+- **Antigravity:** web ff859cfa + eb8cf6de, app 9547445 + 658ee23, admin 467b854 + c602a6a.
+  Revisados por Claude: testes e tipos verdes; contrato batendo.
+- Tudo commitado, **sem push**. Com só a SuperFrete integrada, nada muda para ninguém.
+- Ficha 226 no catálogo (PLANNED → LIVE no deploy).
+
+Decisões tomadas na Etapa 2:
+- "Todos" numa logística nacional = torná-la **padrão nacional** (a API recusa "Todos" fora disso
+  e recusa fechar o padrão). Ao trocar o padrão, o anterior volta para "só admins"; para aposentar
+  de vez, tirar a credencial dele do `api.env`.
+- Falha ao ler a configuração: todo mundo na SuperFrete (nunca derruba o checkout).
+- Endereço de devolução completo só para SUPER_ADMIN; ADMIN vê cidade/UF.
+
+Avisos de LGPD para as próximas etapas (revisão de 2026-12-28):
+- Ao mostrar o endereço de devolução ao comprador: só dentro de uma devolução internacional
+  aprovada e do próprio comprador; usar "Gamo" (razão social) e telefone comercial, não o celular
+  pessoal.
+- DHL (Etapa 4) recebe nome, endereço e telefone do comprador fora do Brasil: incluir na Política de
+  Privacidade (transferência internacional) antes de liberar além dos admins. Melhor Envio entra na
+  lista de operadores na Etapa 3.
+- Listas de testadores (`shipping.*.user_ids`, e a do City) não são limpas ao excluir conta. Não
+  expõe nada (só contas ativas aparecem); decidir se limpa no `anonymizeUser`.
+
 ## Respostas diretas
 
 **Dá para começar com a DHL e trocar para os Correios depois?** Sim, sem retrabalho de código. A
