@@ -266,13 +266,26 @@ courier.
   - O índice de conformidade do ciclo, com alerta bem antes de chegar a 98%.
   - Aviso na central de avisos do admin (um só e-mail).
 
-### Etapa 5 — Repasse ao vendedor (média)
-- Carteira por moeda: o vendedor internacional tem saldo em iene, sem somar com real.
-- Dados bancários japoneses guardados como a chave Pix e mascarados no admin.
-- Saque de vendedor fora do Brasil cai no pagamento manual: o admin transfere pelo Wise e registra
-  o número da transferência. Automatizar pela API do Wise depois, se a rota for confirmada.
-- Conciliação dos tributos: o que foi recebido, o que foi repassado ao courier e o que ainda
-  está pendente.
+### Etapa 5 — Repasse ao vendedor (pequena) — decisão de 2026-12-28: Pix em reais
+
+O Stripe não serve: a Gamo é conta Stripe do Brasil e o Connect só paga conta de outro país
+entre EUA, Canadá, Reino Unido, Europa e Suíça. Decisão do Mateus: o vendedor do Japão tem
+**conta brasileira com Pix** e recebe como qualquer vendedor (carteira + saque Pix). Para levar
+ao Japão, ele mesmo usa a Wise (conta pessoal) por conta própria.
+
+- O anúncio fica em iene. Na venda, o valor do item (menos a comissão) é **convertido uma vez**,
+  pela cotação travada no checkout, e entra na carteira **em reais**. O vendedor vê "¥5.000 →
+  R$ 180,00 (cotação de dd/mm)". A variação do câmbio depois disso é dele.
+- Sem carteira em iene e sem pagamento manual pela Wise (o desenho anterior desta etapa caiu).
+- Pix em nome dele, com o mesmo CPF da conta Gamo (a validação do saque automático já confere).
+- Conciliação dos tributos continua: recebido, repassado ao courier e pendente.
+- Para o vendedor saber: a remessa para o Japão paga IOF e a tarifa da Wise (por conta dele), e a
+  situação fiscal dele (residente ou não) é com o contador dele.
+
+Consequência na Etapa 3: item em iene de vendedor liberado para venda internacional é **cobrado em
+reais** do comprador brasileiro (Pix/cartão pelos gateways de hoje), com a conversão e os tributos
+mostrados no checkout. A regra atual "vendedor fora do Brasil vende na moeda dele pelo Stripe"
+não vale para esse caso.
 
 ### Etapa 6 — Obrigações contínuas (Lei 15.502 e PRC)
 - Verificação do vendedor estrangeiro (documento e conta de recebimento) antes de liberar.
