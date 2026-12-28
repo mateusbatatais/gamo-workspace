@@ -284,3 +284,9 @@ Nunca usar " - " entre console e variante.
   O 77cf163 já tinha ido ao origin por um merge de outra máquina, com a prévia errada.
 - Tarefa #365 concluída. Ficam os dois acompanhamentos acima (alfabeto não latino na regra;
   variantes irmãs do web).
+- 2026-12-28 — Pontos esquecidos, achados por um duelo que mostrava só "Front Loader" x "Standard".
+  API: duelo/enquete, marketplace, busca (à venda), chat, últimas avaliações, meus anúncios,
+  emprestados, aviso de preço da wishlist, lembrete trimestral, checklists e referências de preço.
+  Web: card do catálogo, kit público, formulário do console, organizador e os 6 assistentes de
+  importação. App: importação de consoles e onboarding. Admin: indicados de premiação e exclusão de
+  skin. Quem mostrar console em lugar novo: nunca usar o nome da variante sozinho.
