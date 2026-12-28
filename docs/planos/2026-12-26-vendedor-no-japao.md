@@ -73,6 +73,10 @@ Comprador ──R$ (item + frete + tributos)──▶ Gamo
 
 ## Transportadora: não precisa ser só os Correios
 
+> **Decisão de 2026-12-28:** começar com a **DHL Express** e trocar para os Correios quando
+> forem liberados, pela configuração do admin. Desenho dos provedores e da liberação gradual em
+> [2026-12-28-logisticas-liberacao-gradual.md](2026-12-28-logisticas-liberacao-gradual.md).
+
 A lista oficial de empresas certificadas mostra, para cada uma, os **"Correios e couriers
 contratados"**. **DHL Express (Brazil)** e **FedEx** aparecem como couriers de várias lojas
 certificadas. A portaria também aceita **empresa intermediária**. Há três caminhos:
@@ -98,6 +102,12 @@ saem na proposta comercial da DHL ou da FedEx (conta de importação mais Remess
 primeiro passo da Etapa 0.
 
 ## Logística reversa
+
+> **Decisão de 2026-12-28 (substitui a tabela abaixo no começo):** devolução **manual**. O
+> comprador envia o item para um endereço da Gamo no Brasil, a compra é concluída normalmente e o
+> reembolso é feito à mão, fora do admin. Sem arrependimento na venda internacional. Detalhes em
+> [2026-12-28-logisticas-liberacao-gradual.md](2026-12-28-logisticas-liberacao-gradual.md). A
+> tabela fica como referência para quando o volume justificar automatizar.
 
 **Regras que valem para qualquer devolução internacional:**
 - **O imposto pago no Brasil não volta pela Receita.** No Remessa Conforme o comprador pagou ao
