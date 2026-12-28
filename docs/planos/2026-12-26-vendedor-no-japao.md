@@ -233,6 +233,20 @@ ele entender.
 - O suporte a JPY que já entrou no site e no app (formatação sem casas decimais, commits
   eb8cf6de e 658ee23) continua servindo para a referência e para venda local/troca no Japão.
 
+**Para o comprador (pedido do Mateus em 2026-12-28; o plano de moedas será retomado depois):**
+o comprador vê todo preço na moeda ativa dele. Se essa moeda não for a do anúncio, o valor é
+convertido e aproximado, avisado sem encher o marketplace de avisos:
+
+- **Card e busca:** só o sinal "≈" antes do valor ("≈ US$ 36"). Nenhum texto extra.
+- **Uma explicação, num lugar só:** no seletor de moeda e no rodapé da lista, uma linha discreta:
+  "Valores convertidos pela cotação do dia, aproximados."
+- **Detalhe do item:** "≈ US$ 36", com o valor original menor embaixo ("R$ 180,00"). Um toque
+  (ou passar o mouse) no "≈" abre "Convertido de R$ 180,00 pela cotação de hoje. Você paga em
+  reais."
+- **Checkout:** o total cobrado na moeda real da cobrança (reais) em destaque, e "≈ US$" ao lado.
+  É aqui que o comprador precisa saber exatamente quanto paga.
+- Moeda ativa igual à do anúncio: sem "≈" e sem aviso.
+
 ### Etapa 2 — Motor de tributos e preço com imposto (média)
 - Módulo `crossBorderTax` na API, só com funções puras e testadas. Entrada: valor do item, frete,
   seguro, câmbio e UF do comprador. Saída: cada tributo e o total.
