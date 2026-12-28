@@ -14,8 +14,10 @@ ou deixam o pacote parado nos Correios.
 - **Quem recolhe o imposto:** a Gamo recebe os tributos e os repassa à transportadora (courier ou Correios). **A transportadora
   registra a declaração de importação (DIR) e paga a Receita e o estado.** A Receita não recebe
   nada direto do comprador nem da Gamo.
-- **O vendedor anuncia em iene e recebe em iene,** pelo Wise, depois que o comprador confirma o
-  recebimento. O Stripe Connect e o PayPal Payouts não atendem a rota Brasil → Japão.
+- **O preço do anúncio é em reais; o iene é só referência** (decisão de 2026-12-28). O vendedor
+  digita em iene, vê a conversão e o anúncio é salvo em reais. Ele recebe em reais por Pix numa
+  conta brasileira e leva ao Japão pela Wise pessoal dele. O Stripe Connect e o PayPal Payouts
+  não atendem a rota Brasil → Japão.
 - **Vantagem do PRC para o comprador:** imposto de importação **zero até US$ 50**. Acima disso, 60%
   com desconto de US$ 30 (a Lei 15.502/2026 permite baixar para 30%, mas depende de portaria). Fora
   do PRC, são 60% sobre qualquer valor.
@@ -163,13 +165,12 @@ SP"**. O estado vem do CEP do perfil; para quem não está logado, usa-se SP com
 
 | | |
 |---|---|
-| Item (¥10.000) | R$ 370,00 |
+| Item | R$ 370,00 |
 | Frete EMS, 1 kg (¥5.100) | R$ 188,70 |
 | Imposto de importação | R$ … |
 | ICMS (SP) | R$ … |
 | IBS e CBS | R$ … |
 | **Total** | **R$ …** |
-| Câmbio usado | ¥1 = R$ 0,0370 (cotação de 26/12, válida por 30 min) |
 | Prazo estimado | 3 a 5 semanas |
 
 Valores só de exemplo. As contas e as tabelas ficam no motor de tributos da Etapa 2.
@@ -179,10 +180,10 @@ Valores só de exemplo. As contas e as tabelas ficam no motor de tributos da Eta
 | # | Decisão | Recomendação |
 |---|---|---|
 | D1 | Quem pode vender assim | Só vendedores liberados no admin, com documento e conta verificados (a Lei 15.502 exige) |
-| D2 | Quem assume a variação do câmbio | A Gamo, com **margem de câmbio** configurável (sugestão: 4%), cotação travada por 30 min e repasse logo depois da confirmação |
-| D3 | Cotação | PTAX do Banco Central para o preço. Os tributos usam o câmbio fiscal que os Correios e a Receita informarem (confirmar na Etapa 0) |
+| D2 | Quem assume a variação do câmbio | **Decidido (2026-12-28): ninguém no preço.** O preço é em reais; o iene é só referência para o vendedor. O equivalente em iene sobe e desce com a cotação, e ele é avisado disso ao anunciar |
+| D3 | Cotação | PTAX do Banco Central, só para mostrar a referência. Os tributos usam o câmbio fiscal (dólar) que o courier e a Receita informarem (confirmar na Etapa 0) |
 | D4 | Tipos de venda no início | Só compra direta. Leilão, oferta e carrinho depois |
-| D5 | Tarifa do Wise | Descontada do repasse e mostrada ao vendedor antes de anunciar |
+| D5 | Tarifa do Wise | Não se aplica à Gamo: o vendedor recebe por Pix e usa a Wise pessoal dele |
 | D6 | Cancelamento depois da postagem | Imposto já repassado ao courier não volta fácil. Regra: estorno do item e do frete se não chegou ou veio diferente; o imposto segue a regra de restituição da Receita (na prática, a Gamo devolve; ver "Logística reversa") |
 | D8 | Reserva do vendedor (para cobrir devolução e tributos perdidos) | Reter uma parte de cada repasse (ex.: 10%) por 60 dias, além da janela normal |
 | D9 | Teto do "estorno sem devolver" | R$ 500, configurável no admin |
@@ -214,21 +215,33 @@ de vendedores a gente escreve junto.
 O código das Etapas 1 a 3 pode andar em paralelo. As Etapas 4 e 5 dependem do contrato com o
 courier.
 
-### Etapa 1 — Iene como moeda (pequena)
-- `Currency` ganha `JPY` (migration). Formatação de preço no site e no app, sem casas decimais.
-- Função única `toGatewayMinorUnits(amount, currency)` em toda cobrança e estorno (iene = valor
-  inteiro; real, dólar e euro = ×100), com teste.
-- Conferir que o preço médio separa o iene das outras moedas.
+### Etapa 1 — Preço em reais com referência na moeda do vendedor (pequena)
+
+Decisão de 2026-12-28: o preço guardado é **em reais**. A moeda do vendedor é só uma ajuda para
+ele entender.
+
+- No cadastro do anúncio internacional, o vendedor pode digitar em iene (ou outra moeda de
+  referência). A tela mostra "¥5.000 ≈ R$ 180,00 (cotação de hoje)" e salva **R$ 180,00**.
+- Aviso claro na hora: "Seu preço é R$ 180,00. O valor em iene é só referência e muda com a
+  cotação."
+- Nas telas do vendedor (meus anúncios, venda, carteira), o valor em reais vem primeiro e o
+  "≈ ¥ hoje" embaixo, menor.
+- Cotação de referência: PTAX do Banco Central (tem iene, dólar, euro e outras), com cache
+  diário. Serve só para exibir: não entra em cobrança, estorno nem repasse.
+- Cobrança, estorno e repasse continuam em reais, como em qualquer venda nacional. Sem
+  `toGatewayMinorUnits` para iene, porque nada é cobrado em iene.
+- O suporte a JPY que já entrou no site e no app (formatação sem casas decimais, commits
+  eb8cf6de e 658ee23) continua servindo para a referência e para venda local/troca no Japão.
 
 ### Etapa 2 — Motor de tributos e preço com imposto (média)
 - Módulo `crossBorderTax` na API, só com funções puras e testadas. Entrada: valor do item, frete,
   seguro, câmbio e UF do comprador. Saída: cada tributo e o total.
   - **Regras configuráveis no admin, nunca fixas no código**, porque mudaram duas vezes em 2026:
     faixas do imposto de importação (0% até US$ 50; 60% − US$ 30 até US$ 3.000; teto de US$ 3.000),
-    ICMS por estado e se é calculado "por dentro", alíquotas de IBS e CBS do ano, e a margem de
-    câmbio.
+    ICMS por estado e se é calculado "por dentro", e alíquotas de IBS e CBS do ano.
   - Cada mudança de regra fica na Auditoria, com a data em que passa a valer.
-- `fxQuote`: PTAX do Banco Central com cache, mais a margem.
+- A faixa de US$ 50 usa o dólar fiscal do dia (o preço já está em reais; só a conversão para
+  dólar entra na conta do imposto).
 - **Código fiscal (NCM) por tipo de item:** console, jogo em mídia, cartucho, acessório. Tabela
   validada pelo contador e guardada no catálogo.
 - Preço "≈ com impostos" no anúncio, na busca e no detalhe (site e app), pela UF do comprador.
@@ -241,8 +254,8 @@ courier.
   5** (tabela no admin; 500 g ¥3.600, 1 kg ¥5.100, 2 kg ¥8.100, 5 kg ¥17.100), prazo de postagem do
   vendedor, e aviso e bloqueio de item com bateria de lítio se o correio japonês não aceitar.
 - Teto por pedido de US$ 3.000 (limite do regime).
-- O checkout trava tudo em `PurchaseIntent`: câmbio, valores em iene e em real, cada tributo, NCM
-  e UF. Cobrança, estorno e repasse usam só esses números.
+- O checkout trava tudo em `PurchaseIntent`: valores em real, dólar fiscal usado, cada tributo,
+  NCM e UF. Cobrança, estorno e repasse usam só esses números.
 - Tela do checkout com todos os itens que a portaria exige, mais o prazo e uma caixa de "li e
   concordo".
 - Comprador sem CPF verificado não compra item internacional (a declaração exige o CPF).
@@ -273,19 +286,21 @@ entre EUA, Canadá, Reino Unido, Europa e Suíça. Decisão do Mateus: o vendedo
 **conta brasileira com Pix** e recebe como qualquer vendedor (carteira + saque Pix). Para levar
 ao Japão, ele mesmo usa a Wise (conta pessoal) por conta própria.
 
-- O anúncio fica em iene. Na venda, o valor do item (menos a comissão) é **convertido uma vez**,
-  pela cotação travada no checkout, e entra na carteira **em reais**. O vendedor vê "¥5.000 →
-  R$ 180,00 (cotação de dd/mm)". A variação do câmbio depois disso é dele.
+- O preço já é em reais (Etapa 1). Na venda, o valor do item menos a comissão entra na carteira
+  em reais, sem conversão nenhuma. O "≈ ¥" aparece só como referência do dia.
 - Sem carteira em iene e sem pagamento manual pela Wise (o desenho anterior desta etapa caiu).
 - Pix em nome dele, com o mesmo CPF da conta Gamo (a validação do saque automático já confere).
 - Conciliação dos tributos continua: recebido, repassado ao courier e pendente.
 - Para o vendedor saber: a remessa para o Japão paga IOF e a tarifa da Wise (por conta dele), e a
   situação fiscal dele (residente ou não) é com o contador dele.
 
-Consequência na Etapa 3: item em iene de vendedor liberado para venda internacional é **cobrado em
-reais** do comprador brasileiro (Pix/cartão pelos gateways de hoje), com a conversão e os tributos
-mostrados no checkout. A regra atual "vendedor fora do Brasil vende na moeda dele pelo Stripe"
-não vale para esse caso.
+Consequência na Etapa 3: o anúncio internacional é em reais e é **cobrado em reais** do comprador
+brasileiro (Pix/cartão pelos gateways de hoje). A regra atual "vendedor fora do Brasil vende na
+moeda dele pelo Stripe" continua valendo para venda dentro do país dele; não vale para a venda
+ao Brasil.
+
+**Outras moedas (EUA, Europa etc.):** mesma regra. Toda venda para comprador no Brasil é em reais,
+com a moeda do vendedor só como referência. A PTAX cobre as moedas principais.
 
 ### Etapa 6 — Obrigações contínuas (Lei 15.502 e PRC)
 - Verificação do vendedor estrangeiro (documento e conta de recebimento) antes de liberar.
