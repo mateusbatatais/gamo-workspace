@@ -3,6 +3,26 @@
 Data: 2026-12-27. Executor: Copilot. Revisão: Claude. Cada etapa vira um commit separado, revisado
 antes da próxima.
 
+## Situação em 2026-12-27 (fim do dia): etapas 1 a 6 commitadas, sem push
+
+| Etapa | Commits | O que ficou |
+|---|---|---|
+| 1 (#371) | api ec71fbc6, admin 4b3ed3c | Estimativa conta as 5.000 buscas grátis/mês; barra de buscas no card |
+| 2 (#372) | api a5d65e14, admin 12a6bf0 | Sugestão de foto automática desligada por padrão (chave no card) |
+| 3a (#373) | api 9bee8361 | IGDB confirma plataforma antes da IA (só confirma, nunca recusa) |
+| 3b (#374) | api 6fdcd5fd, admin 5dc1caa | IGDB resolve jogo novo por nome exato/alternativo antes da IA |
+| 4 (#375) | api 341823d8 | **Reduzida**: chave grátis só em chamada sem busca, flash-lite primeiro; 503 não pausa; busca tirada da escolha de variante |
+| 5 (#376) | api 341823d8 | Fotos de jogo e de coleção tentam flash-lite antes do 3.8 |
+| 6 (#360) | api 8e6ac633 + 341823d8, admin 0750a9d | Fundo usa no máximo 60% do teto diário (editável); fundo também respeita o teto total |
+
+**Por que a etapa 4 encolheu:** no teste sem busca (15 itens de `catalog-fill`), 6 voltaram vazios e
+houve erro de fato (DS "LL" com dados do DS Lite, cor do PS2 inventada). Com a franquia de 5.000
+buscas, a busca na triagem e no preenchimento custa só tokens (~R$ 0,01 por chamada), então não vale
+trocar qualidade por isso. A chave grátis ficou para o que já era sem busca.
+
+**Ficou de fora:** alerta de 4.000 buscas no mês (a barra do card mostra, mas não avisa); visão de
+console/acessório no flash-lite (4/6 e 5/6 no A/B, continuam no 3.8).
+
 ## O problema, com números
 
 Fonte: tabela `AiUsageDaily` e tabelas de triagem da produção, últimos 30 dias (consulta de 2026-12-27).
