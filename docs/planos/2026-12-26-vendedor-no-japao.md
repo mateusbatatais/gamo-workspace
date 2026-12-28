@@ -248,6 +248,17 @@ convertido e aproximado, avisado sem encher o marketplace de avisos:
 - Moeda ativa igual à do anúncio: sem "≈" e sem aviso.
 
 ### Etapa 2 — Motor de tributos e preço com imposto (média)
+**Situação (2026-12-28):** motor e regras prontos na API (`gamo-api` 10eac9bb, módulo
+`crossBorderTax`, sem push). Regras em SystemSettings `crossBorderTax.ruleSets`, cada conjunto com
+data de início; só se cria ou troca conjunto a partir de amanhã (o de hoje e os passados são
+histórico, na Auditoria como `CrossBorderTaxRules`). Câmbio: PTAX de venda do último dia útil antes
+da compra (API Olinda do BCB), com a última cotação guardada como reserva por até 7 dias. Rotas do
+admin: `GET/PUT/DELETE /api/admin/cross-border-tax` (+ `/rule-sets`, `/simulate`). Valores
+iniciais (padrão do código, a conferir com o contador): imposto zero até US$ 50, 60% − US$ 30 até
+US$ 3.000, ICMS 20% em AC, AL, BA, CE, MG, PB, PI, RN, RR e SE e 17% nos demais, por dentro;
+IBS/CBS zerados. Falta: tela no admin (Antigravity), NCM por tipo de item e o "≈ com impostos"
+no anúncio (junto com a Etapa 3).
+
 - Módulo `crossBorderTax` na API, só com funções puras e testadas. Entrada: valor do item, frete,
   seguro, câmbio e UF do comprador. Saída: cada tributo e o total.
   - **Regras configuráveis no admin, nunca fixas no código**, porque mudaram duas vezes em 2026:
