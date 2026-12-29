@@ -100,15 +100,15 @@ Textos de exemplo:
 - Job de hora em hora fecha também o mês anterior.
 - `GET` do ranking aceita `monthly`. O semanal mantém o formato atual, para não quebrar app antigo.
 
-### Etapa 2 — Agenda de prêmios (API + admin)
-- Tabela `RankingPrize`: período, chave, forma (nenhum, saldo, cupom, PRO), valor ou dias. Travada no
-  início do período.
-- Migrar a configuração atual: semanas até 31/01/2027 continuam com R$ 25.
-- **Antes de 01/03/2027:** a tela de confirmação do admin (`weekly-champion/detail.tsx`) mostra o prêmio semanal e o texto "da semana" também para o mês, mas a API paga R$ 50. Devolver `period` e o prêmio do período em `getWeeklyRankingWeek` e usar na tela.
-- Permitir desligar o prêmio mensal pelo admin (hoje só com deploy).
-- Admin: tela "Campeão da semana" vira "Campeões", com filtro Semana/Mês e a agenda. Alterar é só
-  SUPER_ADMIN, com Auditoria.
-- Notificação, e-mail à equipe e descrição na carteira com o nome certo do período.
+### Etapa 2 — Agenda de prêmios (API + admin) (feita, falta publicar)
+- Tabela `RankingPrize` guarda só as exceções; travada no início do período. Forma `PRO` entra na
+  etapa 6. O padrão é código (`gamo-api/src/modules/leaderboard/rankingPrize.ts`), sem migração de
+  dados: mês R$ 50; semana só o título a partir de `2027-W05`; antes disso, os R$ 25 já configurados.
+- A chave geral desliga todos os prêmios ainda não pagos, semanais e mensais. O período fecha com
+  campeão mesmo assim, e o site passa a mostrar o último campeão também sem prêmio.
+- Admin: "Campeões do ranking", com abas Semana e Mês e a agenda. Alterar é só SUPER_ADMIN, com
+  Auditoria. O detalhe mostra o prêmio do próprio período.
+- **Publicar a API antes do admin, e as duas antes de 01/02/2027.**
 
 ### Etapa 3 — Post automático (API + admin)
 - Tudo da seção "Posts", com a chave desligada.
