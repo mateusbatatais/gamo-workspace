@@ -1,6 +1,6 @@
 # Plano — Ranking semanal + mensal, agenda de prêmios e post do campeão
 
-Data: 2026-12-29. Situação: **plano escrito, nada implementado**. Depende em parte de
+Data: 2026-12-29. Situação: **decisões fechadas; etapa 1 feita (2026-12-29, api 4ed755d1 e f7d2f3f4), sem push**. Depende em parte de
 [Gamo PRO](./2026-12-29-gamo-pro.md) (tarefa #38).
 
 ## Como fica
@@ -8,7 +8,7 @@ Data: 2026-12-29. Situação: **plano escrito, nada implementado**. Depende em p
 | | Semanal | Mensal (novo) |
 |---|---|---|
 | Período | segunda 00:00 a domingo 23:59 (Brasília) | dia 1º 00:00 ao último dia 23:59 (Brasília) |
-| Prêmio | algumas semanas: 1 mês de Gamo PRO; nas outras, só o título | R$ 50 de Saldo Gamo |
+| Prêmio | algumas semanas: 3 meses de Gamo PRO; nas outras, só o título | R$ 50 de Saldo Gamo |
 | Quem ganha | 1º lugar | 1º lugar |
 | Post automático | sim | sim, fixado |
 
@@ -23,15 +23,9 @@ pelos ganhadores (taxa menor, frete e IA).
 2. Só o 1º lugar ganha.
 3. Conquistas semanais já ganhas ficam; entram conquistas mensais novas (1, 3 e 6 meses no top 10).
 4. O semanal continua, com Gamo PRO grátis em algumas semanas.
-
-## Decisões em aberto (com sugestão)
-
-- **A. Semanas até o PRO abrir para todos:** sem prêmio a partir de 01/02/2027, ou R$ 25 em semanas
-  escolhidas. Sugestão: sem prêmio como padrão; a agenda permite exceções.
-- **B. Duração do PRO no prêmio:** o Gamo PRO já dá 30 dias grátis a todo mundo, então "1 mês grátis"
-  parece pouco. Sugestão: 3 meses (vale R$ 29,70), ou 1 mês que não gasta os 30 dias grátis e não
-  pede cartão.
-- **C. Publicação do post:** sozinho às 10h, com opção de cancelar antes (sugestão), ou com aprovação.
+5. Prêmio em PRO: 3 meses.
+6. Semana sem PRO: só título, conquista e post (sem R$ 25), a partir de 01/02/2027. A agenda permite exceção.
+7. O post sai sozinho às 10h; a equipe pode cancelar antes.
 
 ## Regras
 
@@ -95,7 +89,8 @@ Textos de exemplo:
 
 ## Etapas
 
-### Etapa 1 — Base (API)
+### Etapa 1 — Base (API) (feita)
+- Até a etapa 2, o prêmio do mês é fixo em `MONTHLY_PRIZE` (R$ 50) e o semanal segue a configuração atual do admin. **A etapa 2 precisa subir antes de 01/02/2027**, senão a semana continua pagando R$ 25.
 - `XPTransaction.monthKey` e tabela `MonthlyXp`, gravados em `processXP` junto do semanal. O estorno
   sai do mês em que o XP foi ganho, como já acontece com `weekKey`. XP sem `monthKey` não mexe no mês.
 - Fechamento único para os dois tipos: campo `period` (`WEEKLY`/`MONTHLY`) em `WeeklyRankingWeek`, com
@@ -109,6 +104,8 @@ Textos de exemplo:
 - Tabela `RankingPrize`: período, chave, forma (nenhum, saldo, cupom, PRO), valor ou dias. Travada no
   início do período.
 - Migrar a configuração atual: semanas até 31/01/2027 continuam com R$ 25.
+- **Antes de 01/03/2027:** a tela de confirmação do admin (`weekly-champion/detail.tsx`) mostra o prêmio semanal e o texto "da semana" também para o mês, mas a API paga R$ 50. Devolver `period` e o prêmio do período em `getWeeklyRankingWeek` e usar na tela.
+- Permitir desligar o prêmio mensal pelo admin (hoje só com deploy).
 - Admin: tela "Campeão da semana" vira "Campeões", com filtro Semana/Mês e a agenda. Alterar é só
   SUPER_ADMIN, com Auditoria.
 - Notificação, e-mail à equipe e descrição na carteira com o nome certo do período.
