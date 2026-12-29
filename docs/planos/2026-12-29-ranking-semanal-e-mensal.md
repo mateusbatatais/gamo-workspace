@@ -1,0 +1,155 @@
+# Plano — Ranking semanal + mensal, agenda de prêmios e post do campeão
+
+Data: 2026-12-29. Situação: **plano escrito, nada implementado**. Depende em parte de
+[Gamo PRO](./2026-12-29-gamo-pro.md) (tarefa #38).
+
+## Como fica
+
+| | Semanal | Mensal (novo) |
+|---|---|---|
+| Período | segunda 00:00 a domingo 23:59 (Brasília) | dia 1º 00:00 ao último dia 23:59 (Brasília) |
+| Prêmio | algumas semanas: 1 mês de Gamo PRO; nas outras, só o título | R$ 50 de Saldo Gamo |
+| Quem ganha | 1º lugar | 1º lugar |
+| Post automático | sim | sim, fixado |
+
+O mesmo XP conta nos dois. A mesma pessoa pode ganhar a semana e o mês.
+
+**Custo em dinheiro:** de cerca de R$ 108 por mês (R$ 25 por semana) para R$ 50, mais o uso do PRO
+pelos ganhadores (taxa menor, frete e IA).
+
+## Decisões (Mateus, 2026-12-29)
+
+1. Prêmio mensal de R$ 50 em Saldo Gamo.
+2. Só o 1º lugar ganha.
+3. Conquistas semanais já ganhas ficam; entram conquistas mensais novas (1, 3 e 6 meses no top 10).
+4. O semanal continua, com Gamo PRO grátis em algumas semanas.
+
+## Decisões em aberto (com sugestão)
+
+- **A. Semanas até o PRO abrir para todos:** sem prêmio a partir de 01/02/2027, ou R$ 25 em semanas
+  escolhidas. Sugestão: sem prêmio como padrão; a agenda permite exceções.
+- **B. Duração do PRO no prêmio:** o Gamo PRO já dá 30 dias grátis a todo mundo, então "1 mês grátis"
+  parece pouco. Sugestão: 3 meses (vale R$ 29,70), ou 1 mês que não gasta os 30 dias grátis e não
+  pede cartão.
+- **C. Publicação do post:** sozinho às 10h, com opção de cancelar antes (sugestão), ou com aprovação.
+
+## Regras
+
+1. **Agenda de prêmios:** cada semana e cada mês tem o seu prêmio, ou nenhum. Sem linha na agenda,
+   vale o padrão do tipo (semanal: nenhum; mensal: R$ 50).
+2. **Prêmio travado:** quando o período começa, o prêmio dele não muda mais. Hoje
+   `confirmWeeklyRanking` paga o que estiver configurado na hora da confirmação; passa a pagar o que
+   foi travado.
+3. **Semana sem prêmio fecha normalmente:** tem campeão, conquista e post. Hoje, prêmio desligado
+   significa que a semana não fecha (`PRIZE_DISABLED`) e o site esconde o campeão.
+4. **Prêmio em PRO:** começa na confirmação, não pede cartão, não vira cobrança, termina sozinho e
+   não gasta o período grátis da pessoa.
+   - Já tem PRO manual: soma os dias ao fim atual.
+   - Já é assinante pago: adia a próxima cobrança pelo mesmo tempo.
+   - É influencer (não pode ser PRO): recebe Saldo Gamo no valor equivalente.
+5. **Antitrapaça:** as mesmas regras de elegibilidade e revisão valem para o mensal. O tempo mínimo
+   de conta segue 7 dias, contado até o fim do período.
+6. **Sem retroativo:** o primeiro mês é fevereiro de 2027.
+
+## Quando o PRO pode ser prêmio
+
+Só depois da **Etapa 7 do Gamo PRO** (compra no app e abertura para todos):
+- antes disso o app não pode mostrar convite para o PRO nem liberar os benefícios digitais;
+- a chave geral em `OFF` ignora qualquer concessão, então o campeão receberia algo sem efeito.
+
+A opção "Gamo PRO" só aparece na agenda com a chave em `ON`.
+
+## Como o prêmio é avisado
+
+1. **Página do ranking (site e app):** abas Semana, Mês e Geral, cada uma com seu prêmio e contador.
+2. **`/xp`, `/missions` e chamada na home:** prêmio da semana e do mês.
+3. **Post do campeão:** termina anunciando o prêmio do período que começou.
+4. **Reta final do mês:** post oficial 3 dias antes do fim.
+5. **Sem e-mail em massa** (cota do Brevo).
+
+Semana com prêmio especial ganha destaque: "Nesta semana, o 1º lugar leva Gamo PRO".
+
+## Posts
+
+- Criados na confirmação do campeão (automática ou manual), como `ScheduledFeedPost`, para as 10h de
+  Brasília do mesmo dia. Confirmou depois das 10h: publica em seguida.
+- Aparecem em admin → Posts oficiais → Agendados: a equipe pode editar ou cancelar.
+- Um post por período (`postCreatedAt` no fechamento). Falha no post nunca desfaz nem trava o prêmio;
+  o admin mostra o botão "Criar post" se faltar.
+- Mensal fixado com `1W`. Semanal com `1D`.
+- **Fim de semana e de mês no mesmo dia** (ex.: segunda, 01/03/2027): mensal às 10h, semanal às 15h.
+- Menção: `@apelido` se casar com a regra de menção do feed (`/@(\w+[\w-]*)/`); senão, `@slug`.
+- Sem campeão: sem post.
+- Chave liga/desliga no admin; nasce desligada.
+
+Textos de exemplo:
+
+> 🏆 Temos campeão da semana! Parabéns, @fulano, que fez 1.305 XP. O ranking já zerou: quem leva a
+> próxima?
+
+> 🏆 @fulano é bicampeão: 2ª semana seguida no topo, com 1.305 XP! Nesta semana, o 1º lugar ganha
+> Gamo PRO.
+
+> 👑 @fulano é o campeão de fevereiro, com 6.226 XP, e levou R$ 50 de Saldo Gamo! Março já começou, e
+> o 1º lugar do mês ganha mais R$ 50.
+
+## Etapas
+
+### Etapa 1 — Base (API)
+- `XPTransaction.monthKey` e tabela `MonthlyXp`, gravados em `processXP` junto do semanal. O estorno
+  sai do mês em que o XP foi ganho, como já acontece com `weekKey`. XP sem `monthKey` não mexe no mês.
+- Fechamento único para os dois tipos: campo `period` (`WEEKLY`/`MONTHLY`) em `WeeklyRankingWeek`, com
+  a chave do mês no formato `2027-02`. Funções de limite do período em `shared/saoPauloTime.ts`.
+- Filtrar por `period` tudo o que hoje assume só semanas: `getLastWeeklyResult`, lista do admin e a
+  métrica `WEEKLY_RANK_WEEKS` (senão um mês contaria como semana nas conquistas).
+- Job de hora em hora fecha também o mês anterior.
+- `GET` do ranking aceita `monthly`. O semanal mantém o formato atual, para não quebrar app antigo.
+
+### Etapa 2 — Agenda de prêmios (API + admin)
+- Tabela `RankingPrize`: período, chave, forma (nenhum, saldo, cupom, PRO), valor ou dias. Travada no
+  início do período.
+- Migrar a configuração atual: semanas até 31/01/2027 continuam com R$ 25.
+- Admin: tela "Campeão da semana" vira "Campeões", com filtro Semana/Mês e a agenda. Alterar é só
+  SUPER_ADMIN, com Auditoria.
+- Notificação, e-mail à equipe e descrição na carteira com o nome certo do período.
+
+### Etapa 3 — Post automático (API + admin)
+- Tudo da seção "Posts", com a chave desligada.
+- **Privacidade:** incluir "publicação no feed" nas regras em `/xp` (hoje só citam a página do
+  ranking) antes de ligar. Ao excluir a conta, apagar os posts de campeão da pessoa: o apelido fica
+  escrito no texto e a anonimização atual não o alcança. Rodar `/lgpd-review`.
+
+### Etapa 4 — Site e app
+- Aba Mês, prêmio por período, campeão mesmo sem prêmio, textos pt/en em `GamoXP`, `/xp`,
+  `/missions` e home.
+- O app já aprende a mostrar "sem prêmio" e "Gamo PRO" nesta etapa: versões sem isso mostrariam o
+  prêmio como cupom. OTA antes de 01/02.
+- Conquistas novas: `monthly_top10` (1, 3 e 6 meses) e `monthly_champion`.
+
+### Etapa 5 — Arte do campeão
+- Cartão com foto, apelido, XP e marca Gamo. Até lá, uma arte fixa.
+
+### Etapa 6 — Gamo PRO como prêmio (depois da Etapa 7 do PRO)
+- Função no módulo `subscription` para conceder por prêmio, com as regras acima.
+  `grantManualSubscription` não serve direto: recusa quem já tem PRO (`ALREADY_SUBSCRIBED`) e exige um
+  admin.
+- Nova origem (ex.: `PRIZE`), para separar no relatório de assinantes.
+- Adiar a cobrança no Asaas precisa de teste no sandbox.
+
+**Em toda etapa:** testes, `/test-coverage-review`, AGENTS.md da API e catálogo de Funcionalidades.
+
+## Datas
+
+| Data | O quê |
+|---|---|
+| até 31/01/2027 | semanal segue com R$ 25 (última semana premiada: 2027-W04) |
+| cerca de 20/01 | post avisando a mudança e as regras novas no ar |
+| 01/02 (segunda) | começa o primeiro mês e o novo formato semanal |
+| 01/03 (segunda) | primeiro campeão mensal |
+| após a Etapa 7 do PRO | primeira semana valendo Gamo PRO |
+
+## A conferir antes de divulgar
+
+- **Jurídico:** promoção com prêmio pode exigir autorização no Brasil, principalmente se ligada a
+  compras, e hoje `ITEM_BOUGHT` e `ITEM_SOLD` dão XP no ranking. Confirmar com advogado. Se for
+  problema, incluir as duas em `WEEKLY_EXCLUDED_ACTIONS`: seguem valendo para o nível.
