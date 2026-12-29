@@ -1,6 +1,6 @@
 # Plano — Ranking semanal + mensal, agenda de prêmios e post do campeão
 
-Data: 2026-12-29. Situação: **decisões fechadas; etapa 1 feita (2026-12-29, api 4ed755d1 e f7d2f3f4), sem push**. Depende em parte de
+Data: 2026-12-29. Situação: **decisões fechadas; etapas 1 a 4 feitas (2026-12-29), sem push**. Depende em parte de
 [Gamo PRO](./2026-12-29-gamo-pro.md) (tarefa #38).
 
 ## Como fica
@@ -118,10 +118,14 @@ Textos de exemplo:
   apelido não serve para menção ou também é de outra conta.
 - Só o último período fechado ganha post. Conta bloqueada ou restringida não é anunciada.
 - `/xp` e a Política de Privacidade citam o post. **Publicar o site antes de ligar a chave.**
-- **Decidir antes de ligar:** anunciar menores de 18 anos (a plataforma aceita a partir de 13).
+- Menores de 18 anos podem ser anunciados (decisão do Mateus, 2026-12-29).
 - Na etapa 5, a arte precisa ser apagada junto: `deleteChampionPosts` já devolve as imagens do post.
 
 ### Etapa 4 — Site e app
+**Feita (2026-12-29), sem push.** API antes do site e do app; o app precisa de OTA antes de 01/02.
+- `GET /leaderboard/weekly-prize` ganhou o prêmio do mês em `month`; semana e mês sem prêmio não são anunciados, mas o campeão aparece.
+- Contrato já aceito por site e app para a etapa 6: `kind: "PRO_SUBSCRIPTION"` com `months`. Outro `kind` vira "prêmio especial".
+- XP das conquistas: 40, 100 e 250 (1, 3 e 6 meses no top 10) e 200 (campeão do mês). Não contam no ranking.
 - Aba Mês, prêmio por período, campeão mesmo sem prêmio, textos pt/en em `GamoXP`, `/xp`,
   `/missions` e home.
 - O app já aprende a mostrar "sem prêmio" e "Gamo PRO" nesta etapa: versões sem isso mostrariam o
