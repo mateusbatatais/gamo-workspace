@@ -1,6 +1,6 @@
 # Plano — Ranking semanal + mensal, agenda de prêmios e post do campeão
 
-Data: 2026-12-29. Situação: **decisões fechadas; etapas 1 a 4 feitas (2026-12-29), sem push**. Depende em parte de
+Data: 2026-12-29. Situação: **decisões fechadas; etapas 1 a 5 feitas (2026-12-29), sem push**. Depende em parte de
 [Gamo PRO](./2026-12-29-gamo-pro.md) (tarefa #38).
 
 ## Como fica
@@ -133,7 +133,11 @@ Textos de exemplo:
 - Conquistas novas: `monthly_top10` (1, 3 e 6 meses) e `monthly_champion`.
 
 ### Etapa 5 — Arte do campeão
-- Cartão com foto, apelido, XP e marca Gamo. Até lá, uma arte fixa.
+**Feita (2026-12-29), sem push.** O site precisa estar publicado antes de ligar o post, senão ele sai sem imagem.
+- Cartão 1080×1080 com foto (ou a inicial), apelido, XP, datas e marca Gamo.
+- O site desenha (`GET /api/og/champion?key=`, só o último campeão confirmado); a API busca, guarda no Cloudinary e anexa ao post.
+- Arte falhou: o post sai só com texto. Cancelar, trocar a imagem ou excluir a conta apaga o arquivo.
+- Privacidade e regras do ranking citam a foto de perfil no post.
 
 ### Etapa 6 — Gamo PRO como prêmio (depois da Etapa 7 do PRO)
 - Função no módulo `subscription` para conceder por prêmio, com as regras acima.
