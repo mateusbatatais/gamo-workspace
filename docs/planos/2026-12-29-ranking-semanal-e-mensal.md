@@ -110,11 +110,16 @@ Textos de exemplo:
   Auditoria. O detalhe mostra o prêmio do próprio período.
 - **Publicar a API antes do admin, e as duas antes de 01/02/2027.**
 
-### Etapa 3 — Post automático (API + admin)
-- Tudo da seção "Posts", com a chave desligada.
-- **Privacidade:** incluir "publicação no feed" nas regras em `/xp` (hoje só citam a página do
-  ranking) antes de ligar. Ao excluir a conta, apagar os posts de campeão da pessoa: o apelido fica
-  escrito no texto e a anonimização atual não o alcança. Rodar `/lgpd-review`.
+### Etapa 3 — Post automático (API + admin + regra no site) (feita, falta publicar)
+- Código em `gamo-api/src/modules/leaderboard/championPost.ts`. Chave `ranking_champion_post`, desligada.
+- No lugar de `postCreatedAt`, o período fica em `rankingKey`, único no agendamento e no post: um por
+  período, e é por ele que a exclusão da conta apaga o post e os comentários.
+- Menção no formato `[@apelido](/user/slug)`, que vira link no site e no app. Usa o slug quando o
+  apelido não serve para menção ou também é de outra conta.
+- Só o último período fechado ganha post. Conta bloqueada ou restringida não é anunciada.
+- `/xp` e a Política de Privacidade citam o post. **Publicar o site antes de ligar a chave.**
+- **Decidir antes de ligar:** anunciar menores de 18 anos (a plataforma aceita a partir de 13).
+- Na etapa 5, a arte precisa ser apagada junto: `deleteChampionPosts` já devolve as imagens do post.
 
 ### Etapa 4 — Site e app
 - Aba Mês, prêmio por período, campeão mesmo sem prêmio, textos pt/en em `GamoXP`, `/xp`,
