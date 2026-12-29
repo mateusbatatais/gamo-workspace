@@ -24,8 +24,10 @@ pelos ganhadores (taxa menor, frete e IA).
 3. Conquistas semanais já ganhas ficam; entram conquistas mensais novas (1, 3 e 6 meses no top 10).
 4. O semanal continua, com Gamo PRO grátis em algumas semanas.
 5. Prêmio em PRO: 3 meses.
-6. Semana sem PRO: só título, conquista e post (sem R$ 25), a partir de 01/02/2027. A agenda permite exceção.
+6. Semana sem PRO: só título, conquista e post (sem R$ 25), a partir de 04/01/2027. A agenda permite exceção.
 7. O post sai sozinho às 10h; a equipe pode cancelar antes.
+8. Tudo começa em **04/01/2027** (segunda), e não mais em 01/02. O site e o app **não avisam nada antes**:
+   a comunicação formal é da equipe, em 30/12/2026.
 
 ## Regras
 
@@ -44,7 +46,8 @@ pelos ganhadores (taxa menor, frete e IA).
    - É influencer (não pode ser PRO): recebe Saldo Gamo no valor equivalente.
 5. **Antitrapaça:** as mesmas regras de elegibilidade e revisão valem para o mensal. O tempo mínimo
    de conta segue 7 dias, contado até o fim do período.
-6. **Sem retroativo:** o primeiro mês é fevereiro de 2027.
+6. **Sem retroativo:** o primeiro mês é janeiro de 2027, contado de 04/01 a 31/01. XP de 01 a 03/01 vale só
+   para a semana 2026-W53.
 
 ## Quando o PRO pode ser prêmio
 
@@ -91,7 +94,7 @@ Textos de exemplo:
 ## Etapas
 
 ### Etapa 1 — Base (API) (feita)
-- Até a etapa 2, o prêmio do mês é fixo em `MONTHLY_PRIZE` (R$ 50) e o semanal segue a configuração atual do admin. **A etapa 2 precisa subir antes de 01/02/2027**, senão a semana continua pagando R$ 25.
+- Até a etapa 2, o prêmio do mês é fixo em `MONTHLY_PRIZE` (R$ 50) e o semanal segue a configuração atual do admin. **A etapa 2 precisa subir antes de 04/01/2027**, senão a semana continua pagando R$ 25.
 - `XPTransaction.monthKey` e tabela `MonthlyXp`, gravados em `processXP` junto do semanal. O estorno
   sai do mês em que o XP foi ganho, como já acontece com `weekKey`. XP sem `monthKey` não mexe no mês.
 - Fechamento único para os dois tipos: campo `period` (`WEEKLY`/`MONTHLY`) em `WeeklyRankingWeek`, com
@@ -104,12 +107,12 @@ Textos de exemplo:
 ### Etapa 2 — Agenda de prêmios (API + admin) (feita, falta publicar)
 - Tabela `RankingPrize` guarda só as exceções; travada no início do período. Forma `PRO` entra na
   etapa 6. O padrão é código (`gamo-api/src/modules/leaderboard/rankingPrize.ts`), sem migração de
-  dados: mês R$ 50; semana só o título a partir de `2027-W05`; antes disso, os R$ 25 já configurados.
+  dados: mês R$ 50; semana só o título a partir de `2027-W01`; antes disso, os R$ 25 já configurados.
 - A chave geral desliga todos os prêmios ainda não pagos, semanais e mensais. O período fecha com
   campeão mesmo assim, e o site passa a mostrar o último campeão também sem prêmio.
 - Admin: "Campeões do ranking", com abas Semana e Mês e a agenda. Alterar é só SUPER_ADMIN, com
   Auditoria. O detalhe mostra o prêmio do próprio período.
-- **Publicar a API antes do admin, e as duas antes de 01/02/2027.**
+- **Publicar a API antes do admin, e as duas antes de 04/01/2027.**
 
 ### Etapa 3 — Post automático (API + admin + regra no site) (feita, falta publicar)
 - Código em `gamo-api/src/modules/leaderboard/championPost.ts`. Chave `ranking_champion_post`, desligada.
@@ -123,14 +126,15 @@ Textos de exemplo:
 - Na etapa 5, a arte precisa ser apagada junto: `deleteChampionPosts` já devolve as imagens do post.
 
 ### Etapa 4 — Site e app
-**Feita (2026-12-29), sem push.** API antes do site e do app; o app precisa de OTA antes de 01/02.
+**Feita (2026-12-29), sem push.** API antes do site e do app; o app precisa de OTA antes de 04/01.
 - `GET /leaderboard/weekly-prize` ganhou o prêmio do mês em `month`; semana e mês sem prêmio não são anunciados, mas o campeão aparece.
 - Contrato já aceito por site e app para a etapa 6: `kind: "PRO_SUBSCRIPTION"` com `months`. Outro `kind` vira "prêmio especial".
 - XP das conquistas: 40, 100 e 250 (1, 3 e 6 meses no top 10) e 200 (campeão do mês). Não contam no ranking.
 - Aba Mês, prêmio por período, campeão mesmo sem prêmio, textos pt/en em `GamoXP`, `/xp`,
   `/missions` e home.
 - O app já aprende a mostrar "sem prêmio" e "Gamo PRO" nesta etapa: versões sem isso mostrariam o
-  prêmio como cupom. OTA antes de 01/02.
+  prêmio como cupom. OTA antes de 04/01.
+- Antes de 04/01 a API manda `month: null` e site e app escondem a aba, o prêmio e as regras do mês. Depois disso aparecem sozinhos.
 - Conquistas novas: `monthly_top10` (1, 3 e 6 meses) e `monthly_champion`.
 
 ### Etapa 5 — Arte do campeão
@@ -160,10 +164,11 @@ Desenho original:
 
 | Data | O quê |
 |---|---|
-| até 31/01/2027 | semanal segue com R$ 25 (última semana premiada: 2027-W04) |
-| cerca de 20/01 | post avisando a mudança e as regras novas no ar |
-| 01/02 (segunda) | começa o primeiro mês e o novo formato semanal |
-| 01/03 (segunda) | primeiro campeão mensal |
+| 30/12/2026 | comunicação formal da mudança, feita pela equipe |
+| até 03/01/2027 | semanal segue com R$ 25 (última semana premiada: 2026-W53); API, site, admin e OTA do app no ar |
+| 04/01 (segunda) | começa o ranking do mês e o novo formato semanal |
+| 11/01 (segunda) | primeiro campeão da semana só com título |
+| 01/02 (segunda) | primeiro campeão do mês (janeiro, de 04 a 31) |
 | após a Etapa 7 do PRO | primeira semana valendo Gamo PRO |
 
 ## A conferir antes de divulgar
