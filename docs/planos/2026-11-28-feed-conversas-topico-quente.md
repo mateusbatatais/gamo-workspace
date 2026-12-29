@@ -104,7 +104,8 @@ Exclusão de comentário **não desfaz** o empurrão. Aceitável: spam já é co
 
 ## 9. Pendências para Tarefas (colar na inclusão rápida)
 
-- `Feed: conversas em listas, checklists e fotos de evento também sobem o item #tarefa !baixa +api`
 - `Feed: revisar fator de subida e critério do Tópico quente após 2 semanas #tarefa !normal +api`
+
+> **Atualização (2026-12-29, #283):** listas (`GameList.rankedAt`) e checklists públicos não oficiais (`CollectionSet.rankedAt`) passaram a subir no feed ranqueado com comentários/respostas aprovados de terceiros (mesmo fator de `FeedPost`, data base `COALESCE("sharedAt", "createdAt")`, colunas opcionais sem backfill/índice, `sortAt` e cursor com `GREATEST(COALESCE("sharedAt", "createdAt"), "rankedAt")`, perfil continua cronológico). Foto de evento permanece fora do escopo por não ter comentários próprios.
 
 Ficha do catálogo de funcionalidades: entregue junto com a implementação.
