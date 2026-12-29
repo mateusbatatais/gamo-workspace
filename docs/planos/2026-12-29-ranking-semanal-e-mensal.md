@@ -1,6 +1,6 @@
 # Plano — Ranking semanal + mensal, agenda de prêmios e post do campeão
 
-Data: 2026-12-29. Situação: **decisões fechadas; etapas 1 a 5 feitas (2026-12-29), sem push**. Depende em parte de
+Data: 2026-12-29. Situação: **decisões fechadas; etapas 1 a 6 feitas (2026-12-29), sem push**. O prêmio em PRO só aparece na agenda depois da etapa 7 do
 [Gamo PRO](./2026-12-29-gamo-pro.md) (tarefa #38).
 
 ## Como fica
@@ -39,7 +39,8 @@ pelos ganhadores (taxa menor, frete e IA).
 4. **Prêmio em PRO:** começa na confirmação, não pede cartão, não vira cobrança, termina sozinho e
    não gasta o período grátis da pessoa.
    - Já tem PRO manual: soma os dias ao fim atual.
-   - Já é assinante pago: adia a próxima cobrança pelo mesmo tempo.
+   - Já é assinante pago: adia a próxima cobrança pelo mesmo tempo. Até isso existir, recebe Saldo Gamo.
+   - Tem PRO sem data para acabar: recebe Saldo Gamo no valor equivalente.
    - É influencer (não pode ser PRO): recebe Saldo Gamo no valor equivalente.
 5. **Antitrapaça:** as mesmas regras de elegibilidade e revisão valem para o mensal. O tempo mínimo
    de conta segue 7 dias, contado até o fim do período.
@@ -139,7 +140,14 @@ Textos de exemplo:
 - Arte falhou: o post sai só com texto. Cancelar, trocar a imagem ou excluir a conta apaga o arquivo.
 - Privacidade e regras do ranking citam a foto de perfil no post.
 
-### Etapa 6 — Gamo PRO como prêmio (depois da Etapa 7 do PRO)
+### Etapa 6 — Gamo PRO como prêmio
+**Feita (2026-12-29), sem push.** Fica escondida até a chave do PRO ir para `ON`.
+- Opção "Gamo PRO" na agenda, de 1 a 12 meses (3 por padrão). Equivalente em saldo: R$ 9,90 por mês (3 meses = R$ 29,70).
+- Se o PRO for fechado depois de agendado, o período passa a valer o equivalente em saldo.
+- No admin, o usuário aparece com a origem "Prêmio do ranking", e dá para tirar o PRO.
+- **Falta, e depende da etapa 5 do PRO (cobrança):** adiar a cobrança do assinante pago, com teste no sandbox do Asaas. Hoje ninguém paga assinatura, e quem pagar recebe saldo.
+
+Desenho original:
 - Função no módulo `subscription` para conceder por prêmio, com as regras acima.
   `grantManualSubscription` não serve direto: recusa quem já tem PRO (`ALREADY_SUBSCRIBED`) e exige um
   admin.
