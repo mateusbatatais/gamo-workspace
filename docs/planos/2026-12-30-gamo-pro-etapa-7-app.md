@@ -1,6 +1,6 @@
 # Plano — Gamo PRO, etapa 7: compra no app e abertura
 
-Data: 2026-12-30. Situação: **aprovada em 2026-12-30; 7.1 (API) feita, sem push**. Tarefa: admin → Tarefas #38.
+Data: 2026-12-30. Situação: **aprovada em 2026-12-30; 7.1 (API) e 7.2 (benefícios no app) feitas, sem push**. Tarefa: admin → Tarefas #38.
 Plano geral: [2026-12-29-gamo-pro.md](./2026-12-29-gamo-pro.md).
 
 ## Resultado esperado
@@ -90,13 +90,39 @@ Serviço que fica entre o app e as duas lojas: confere a compra e avisa a nossa 
 - Na 7.4, a Política cita o RevenueCat e diz que o período grátis da loja também guarda o código do CPF por 5 anos.
 - Produtos: Apple `gamo_pro_monthly` e `gamo_pro_yearly`; Google `gamo_pro` com `monthly` e `yearly`.
 
+## Como a 7.2 ficou
+
+- **Trava das lojas:** `gamo-app/utils/proFeatures.ts` (`PRO_IN_APP`). Coroa, gráficos, item no menu, tela e `proLimits` só existem em desenvolvimento ou com a API do staging. A 7.3 troca essa regra pela do app que vende.
+- **Vale para todos, já na próxima OTA:** cotas de IA lidas de `/ai-usage`, com mensagem própria para o limite do mês, e aviso no kit quando a análise não roda. Sem a rota na API, continuam as 5 fotos. Subir a API antes da OTA.
+- **Esconder a coroa esconde também os gráficos** dos visitantes, no site e no app (regra na API). O dono continua vendo.
+- A tela "Meu Gamo PRO" pausa a gravação de sessão (Clarity).
+- Conferido em navegador, com dados de exemplo. **Falta ver em aparelho** (7.5).
+
+## Para ver no final: assinatura por Pix (pedido do Mateus em 2026-12-30)
+
+O recurso se chama Pix Automático: a pessoa autoriza uma vez no banco e as próximas cobranças saem sozinhas. Os dois têm:
+
+| | Asaas (já cobra o cartão no site) | Woovi |
+|---|---|---|
+| Integração | API documentada; aproveita a nossa | Fornecedor novo no fluxo da assinatura |
+| Como a pessoa autoriza | QR Code que paga a primeira cobrança e autoriza | QR Code com ou sem a primeira cobrança, ou aviso no app do banco |
+| Novas tentativas | Até 3 em 7 dias, se configurado na criação | Até 3 em 7 dias |
+| Exigências | CNPJ ativo há 6 meses, conta aprovada | Não confirmado |
+| Preço | Não confirmado | Planos citam 0,80% (mín. R$ 0,50) ou R$ 0,85; falta confirmar se vale para o recorrente |
+
+- **Recomendação provisória:** Asaas, por já estar integrado.
+- **Ponto que decide:** os 30 dias grátis. O Asaas documenta só a autorização com pagamento na hora; a Woovi tem autorização sem pagamento.
+- **Perguntar aos dois:** preço por cobrança recorrente, período grátis e plano anual.
+- Vale só para o site. No app, a cobrança é da loja.
+- Fontes, lidas em 2026-12-30: [Asaas](https://docs.asaas.com/docs/pix-automatico), [Woovi](https://woovi.com/pix/pix-automatico/).
+
 ## Etapas
 
 | Etapa | O que é | Depende de |
 |---|---|---|
 | 7.0 | Contas e cadastros nas lojas e no RevenueCat | Mateus |
 | 7.1 ✅ | API: compra de loja, avisos, travas e conferência diária | Feita em 2026-12-30 |
-| 7.2 | App: benefícios, cotas da API e tela "Meu Gamo PRO" | 7.1 |
+| 7.2 ✅ | App: benefícios, cotas da API e tela "Meu Gamo PRO" | Feita em 2026-12-30 |
 | 7.3 | App: tela dos planos e compra | 7.0 e 7.1 |
 | 7.4 | Site e admin: origem da assinatura, Termos e Privacidade | 7.1 |
 | 7.5 | Teste com compra de mentira nas duas lojas, contra o staging | 7.2 a 7.4 |
