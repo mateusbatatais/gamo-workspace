@@ -600,12 +600,14 @@ imagem) é o jeito mais direto de saber "tem alguém na Arena agora", sem
 fork/patch no CloudRetro e sem expor porta nova. Implementado em
 `gamo-api/src/modules/arena/arenaServer.service.ts`
 (`getArenaActiveConnections`/`countEstablishedOnPort`) e
-`gamo-api/src/jobs/arena-inactivity.ts` (checa a cada 5 min; 2h sem nenhuma
-conexão → destrói a VM sozinha, com e-mail de aviso ~15 min antes).
+`gamo-api/src/jobs/arena-inactivity.ts` (checa a cada 5 min; 20 min sem
+nenhuma conexão → destrói a VM sozinha, sem e-mail de aviso; eram 2h com aviso
+até 2026-12-29, quando a Arena passou a ficar sempre desligada e ser ligada por
+quem vai jogar).
 
-Decisão consciente: o relógio de 2h conta a partir do **boot** da VM, não só
+Decisão consciente: o relógio de 20 min conta a partir do **boot** da VM, não só
 depois do primeiro uso — se ligar a Arena de manhã pra um evento à noite e
-ninguém entrar por 2h, ela desliga sozinha antes do evento começar. Trade-off
+ninguém entrar por 20 min, ela desliga sozinha antes do evento começar. Trade-off
 aceito em troca de simplicidade (sem isso, precisaria de um sinal extra pra
 saber "está esperando o evento começar" vs. "esqueceram ligada").
 
