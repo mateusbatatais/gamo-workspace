@@ -1,6 +1,6 @@
 # Plano — Gamo PRO, etapa 7: compra no app e abertura
 
-Data: 2026-12-30. Situação: **proposta, aguardando o ok do Mateus**. Tarefa: admin → Tarefas #38.
+Data: 2026-12-30. Situação: **aprovada em 2026-12-30; 7.1 (API) feita, sem push**. Tarefa: admin → Tarefas #38.
 Plano geral: [2026-12-29-gamo-pro.md](./2026-12-29-gamo-pro.md).
 
 ## Resultado esperado
@@ -79,12 +79,23 @@ Serviço que fica entre o app e as duas lojas: confere a compra e avisa a nossa 
 ### Admin
 - Coluna "Onde assinou" (site, Apple, Google), filtro e recebido já sem a comissão da loja.
 
+## Como a 7.1 ficou (o que o app precisa saber)
+
+- Antes de abrir a compra: `POST /api/subscriptions/me/store`. Só vende com `canPurchase: true` e entra no RevenueCat com o `appUserId` devolvido.
+- Depois de comprar ou restaurar: `POST /api/subscriptions/me/store/sync`, que devolve o mesmo `getMine`. `502 STORE_UNAVAILABLE` = mostrar "em alguns minutos", nunca "falhou".
+- Ao abrir a tela, se o RevenueCat diz que há assinatura e a API não, chamar `sync` de novo.
+- `getMine().subscription.store` = `APPLE`, `GOOGLE` ou `null` (site): decide para onde vai o "Gerir assinatura".
+- Ao sair, excluir a conta ou receber 401: encerrar a sessão do RevenueCat no aparelho, senão o cadastro apagado pode nascer de novo. Testar na 7.5 excluindo pelo site com o app aberto.
+- Nunca preencher e-mail, nome ou telefone no RevenueCat.
+- Na 7.4, a Política cita o RevenueCat e diz que o período grátis da loja também guarda o código do CPF por 5 anos.
+- Produtos: Apple `gamo_pro_monthly` e `gamo_pro_yearly`; Google `gamo_pro` com `monthly` e `yearly`.
+
 ## Etapas
 
 | Etapa | O que é | Depende de |
 |---|---|---|
 | 7.0 | Contas e cadastros nas lojas e no RevenueCat | Mateus |
-| 7.1 | API: compra de loja, avisos, travas e conferência diária | Ok deste plano |
+| 7.1 ✅ | API: compra de loja, avisos, travas e conferência diária | Feita em 2026-12-30 |
 | 7.2 | App: benefícios, cotas da API e tela "Meu Gamo PRO" | 7.1 |
 | 7.3 | App: tela dos planos e compra | 7.0 e 7.1 |
 | 7.4 | Site e admin: origem da assinatura, Termos e Privacidade | 7.1 |
@@ -109,10 +120,10 @@ Serviço que fica entre o app e as duas lojas: confere a compra e avisa a nossa 
 
 ## Decisões do Mateus
 
-1. **RevenueCat ou direto?** Recomendo RevenueCat.
-2. **Mesmo preço no app e no site?** Recomendo que sim.
-3. **Período grátis por CPF também no app?** As lojas controlam por conta da loja, não por CPF: quem já usou no site poderia ganhar mais 30 dias no app. Recomendo aceitar. Barrar exige produtos duplicados na Apple, e a trava ainda teria brecha.
-4. **As contas de desenvolvedor estão em nome de quem?** Pessoa física ou empresa muda quem recebe e os dados fiscais.
+1. **RevenueCat ou direto?** Decidido: RevenueCat.
+2. **Mesmo preço no app e no site?** Decidido: sim.
+3. **Período grátis por CPF também no app?** As lojas controlam por conta da loja, não por CPF: quem já usou no site poderia ganhar mais 30 dias no app. Decidido: aceitar. Barrar exige produtos duplicados na Apple, e a trava ainda teria brecha.
+4. **As contas de desenvolvedor estão em nome de quem?** Pessoa física ou empresa muda quem recebe e os dados fiscais. **Sem resposta ainda.**
 
 ## Fontes
 
