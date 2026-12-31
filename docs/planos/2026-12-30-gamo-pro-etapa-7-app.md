@@ -98,6 +98,13 @@ Serviço que fica entre o app e as duas lojas: confere a compra e avisa a nossa 
 - A tela "Meu Gamo PRO" pausa a gravação de sessão (Clarity).
 - Conferido em navegador, com dados de exemplo. **Falta ver em aparelho** (7.5).
 
+## Como a 7.4 ficou
+
+- **Site:** quem assinou pelo app vê em Meu Gamo PRO o plano, a loja e o link "Gerir na loja". Cartão, troca de plano, cancelamento e reembolso só aparecem na assinatura feita no site.
+- **Excluir conta no site** avisa que a loja continua cobrando, com o link para cancelar. **O app precisa do mesmo aviso na 7.3.**
+- **Admin:** coluna e filtro "Onde assinou", marca "Compra de teste", e recebido e sobra já sem a comissão das lojas.
+- **Termos e Política** (pt e en) falam da compra no aplicativo de forma condicional, porque ela ainda não existe. Vale uma leitura de alguém do jurídico antes da 7.7.
+
 ## Para ver no final: assinatura por Pix (pedido do Mateus em 2026-12-30)
 
 O recurso se chama Pix Automático: a pessoa autoriza uma vez no banco e as próximas cobranças saem sozinhas. Os dois têm:
@@ -124,7 +131,7 @@ O recurso se chama Pix Automático: a pessoa autoriza uma vez no banco e as pró
 | 7.1 ✅ | API: compra de loja, avisos, travas e conferência diária | Feita em 2026-12-30 |
 | 7.2 ✅ | App: benefícios, cotas da API e tela "Meu Gamo PRO" | Feita em 2026-12-30 |
 | 7.3 | App: tela dos planos e compra | 7.0 e 7.1 |
-| 7.4 | Site e admin: origem da assinatura, Termos e Privacidade | 7.1 |
+| 7.4 ✅ | Site e admin: origem da assinatura, Termos e Privacidade | 7.1 |
 | 7.5 | Teste com compra de mentira nas duas lojas, contra o staging | 7.2 a 7.4 |
 | 7.6 | Versão nova enviada para revisão, com conta de revisor | 7.5 |
 | 7.7 | Abertura para todos | 7.6 aprovada e lista abaixo |
