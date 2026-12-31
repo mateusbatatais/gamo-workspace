@@ -143,7 +143,9 @@ O recurso se chama Pix Automático: a pessoa autoriza uma vez no banco e as pró
 ## Antes de abrir para todos (7.7)
 
 - [ ] Webhook de produção do Asaas criado e testado.
-- [ ] Teto geral de IA decidido.
+- [x] Teto geral de IA: fica em R$ 5 por dia (Mateus, 2026-12-31). Rever perto de 30 assinantes.
+- [x] Termos e Política: ok do Mateus em 2026-12-31.
+- [ ] Chamadas para o PRO no site e no app (hoje só há o item no menu da conta).
 - [ ] Data do limite de IA do grátis marcada e avisada com antecedência.
 - [ ] Versão nova aprovada nas duas lojas e a maioria das pessoas nela.
 - [ ] Total conferido no cartão e no Pix quando o PRO vence entre a cotação e o pagamento.
