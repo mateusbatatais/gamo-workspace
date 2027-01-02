@@ -117,7 +117,7 @@ O recurso se chama Pix Automático: a pessoa autoriza uma vez no banco e as pró
 | Exigências | CNPJ ativo há 6 meses, conta aprovada | Não confirmado |
 | Preço | Não confirmado | Planos citam 0,80% (mín. R$ 0,50) ou R$ 0,85; falta confirmar se vale para o recorrente |
 
-- **Recomendação provisória:** Asaas, por já estar integrado.
+- **Decidido em 2027-01-02: Woovi.** Ela permite autorizar sem pagar na hora. Plano: [2027-01-02-gamo-pro-pix-automatico-woovi.md](./2027-01-02-gamo-pro-pix-automatico-woovi.md).
 - **Ponto que decide:** os 30 dias grátis. O Asaas documenta só a autorização com pagamento na hora; a Woovi tem autorização sem pagamento.
 - **Perguntar aos dois:** preço por cobrança recorrente, período grátis e plano anual.
 - Vale só para o site. No app, a cobrança é da loja.
@@ -142,8 +142,8 @@ O recurso se chama Pix Automático: a pessoa autoriza uma vez no banco e as pró
 
 ## Antes de abrir para todos (7.7)
 
-- [ ] Webhook de produção do Asaas criado e testado.
-- [x] Teto geral de IA: fica em R$ 5 por dia (Mateus, 2026-12-31). Rever perto de 30 assinantes.
+- [ ] Webhook de produção do Asaas: criado pelo Mateus em 2027-01-02; falta ver o primeiro aviso chegar.
+- [ ] Teto geral de IA: em revisão (2027-01-02). Gasto de dezembro: cerca de R$ 20 no mês, pico de R$ 1,41 no dia; o preço do Gemini dobrou em janeiro. Proposta: R$ 10 na abertura, 30% para tarefas de fundo, parte reservada a assinantes e mais R$ 5 a cada 30 assinantes.
 - [x] Termos e Política: ok do Mateus em 2026-12-31.
 - [ ] Chamadas para o PRO no site e no app (hoje só há o item no menu da conta).
 - [ ] Data do limite de IA do grátis marcada e avisada com antecedência.
